@@ -15,6 +15,12 @@ import TriggerFoodAnalysis from "@/components/trigger-food-analysis";
 import type { AnalyzeTriggerFoodsInput } from "@/lib/types";
 import { supabase } from "@/lib/supabase";
 
+const parseDateFromDB = (dateStr: string): Date => {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  // Create a UTC date to avoid timezone issues
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
 
 export default function Home() {
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -42,12 +48,9 @@ export default function Home() {
           description: 'Could not fetch your entries.',
         });
       } else if (data) {
-        // The data from supabase will have date as string, need to convert it back to Date object
-        // Appending 'T00:00:00' makes it explicit that this is a local time, preventing timezone shifts.
-        const formattedEntries = data.map(e => ({...e, date: new Date(`${e.date}T00:00:00`)}));
+        const formattedEntries = data.map(e => ({...e, date: parseDateFromDB(e.date)}));
         setEntries(formattedEntries);
       } else {
-        // Handle case where data is null but there is no error, often due to RLS
         setEntries([]);
       }
       setLoading(false);
@@ -59,7 +62,6 @@ export default function Home() {
   const handleFormSubmit = async (data: FoodIntake | BowelHabits | Flatulence) => {
     setIsSubmitting(true);
     
-    // Use a timezone that's unlikely to cause day-before shifts, like UTC.
     const dateFormatted = formatInTimeZone(data.date, 'UTC', 'yyyy-MM-dd');
     
     let newEntry: Omit<Entry, 'id'> = { 
@@ -68,7 +70,6 @@ export default function Home() {
         date: dateFormatted 
     };
 
-    // Handle photo upload if present
     if (data.type === 'food' && data.photo && data.photo.length > 0) {
         const file = data.photo[0];
         const fileName = `${Date.now()}-${file.name}`;
@@ -116,7 +117,7 @@ export default function Home() {
     }
 
     if (dbData) {
-        const returnedEntry = { ...dbData, date: new Date(`${dbData.date}T00:00:00`) } as Entry;
+        const returnedEntry = { ...dbData, date: parseDateFromDB(dbData.date) } as Entry;
         setEntries(prevEntries => [...prevEntries, returnedEntry].sort((a, b) => {
             const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
             if (dateComparison !== 0) return dateComparison;
@@ -127,7 +128,7 @@ export default function Home() {
 
     toast({
       title: "Entry Added",
-      description: `Your entry for ${format(new Date(dateFormatted + 'T00:00:00'), "MMMM d, yyyy")} has been saved.`,
+      description: `Your entry for ${format(parseDateFromDB(dateFormatted), "MMMM d, yyyy")} has been saved.`,
     });
   };
 
@@ -136,49 +137,58 @@ export default function Home() {
 
     const dateFormatted = formatInTimeZone(updatedEntry.date, 'UTC', 'yyyy-MM-dd');
 
-    let updateData: Partial<Entry> & { date: string, time: string, type: string } = {
-      date: dateFormatted,
-      time: 'time' in updatedEntry ? updatedEntry.time : '00:00',
-      type: type,
+    let updateData: Partial<Omit<Entry, 'id' | 'date'>> & { date: string } = {
+        date: dateFormatted,
+        time: 'time' in updatedEntry ? updatedEntry.time : '00:00',
+        type: type,
     };
     
     if (type === 'food') {
-      const foodEntry = updatedEntry as FoodIntake;
-      updateData = {
-        ...updateData,
-        food_items: foodEntry.food_items,
-        associated_symptoms: foodEntry.associated_symptoms || null,
-        photo_url: foodEntry.photo_url || null,
-        consistency: null,
-        urgency: null,
-        completeness: null,
-        severity: null,
-      };
+        const foodEntry = updatedEntry as FoodIntake;
+        updateData = {
+            ...updateData,
+            food_items: foodEntry.food_items,
+            associated_symptoms: foodEntry.associated_symptoms || null,
+            photo_url: foodEntry.photo_url || null,
+            consistency: null,
+            urgency: null,
+            completeness: null,
+            severity: null,
+        };
     } else if (type === 'bowel') {
-      const bowelEntry = updatedEntry as BowelHabits;
-      updateData = {
-        ...updateData,
-        consistency: bowelEntry.consistency,
-        urgency: bowelEntry.urgency,
-        completeness: bowelEntry.completeness,
-        food_items: null,
-        associated_symptoms: null,
-        photo_url: null,
-        severity: null,
-      };
+        const bowelEntry = updatedEntry as BowelHabits;
+        updateData = {
+            ...updateData,
+            consistency: bowelEntry.consistency,
+            urgency: bowelEntry.urgency,
+            completeness: bowelEntry.completeness,
+            food_items: null,
+            associated_symptoms: null,
+            photo_url: null,
+            severity: null,
+        };
     } else if (type === 'flatulence') {
-      const flatulenceEntry = updatedEntry as Flatulence;
-      updateData = {
-        ...updateData,
-        severity: flatulenceEntry.severity,
-        associated_symptoms: flatulenceEntry.associated_symptoms || null,
-        food_items: null,
-        photo_url: null,
-        consistency: null,
-        urgency: null,
-        completeness: null,
-      };
+        const flatulenceEntry = updatedEntry as Flatulence;
+        updateData = {
+            ...updateData,
+            severity: flatulenceEntry.severity,
+            associated_symptoms: flatulenceEntry.associated_symptoms || null,
+            food_items: null,
+            photo_url: null,
+            consistency: null,
+            urgency: null,
+            completeness: null,
+        };
     }
+    
+    // Clean up undefined values before sending to Supabase
+    Object.keys(updateData).forEach(key => {
+        // @ts-ignore
+        if (updateData[key] === undefined) {
+            // @ts-ignore
+            delete updateData[key];
+        }
+    });
 
     const { data, error } = await supabase
       .from('entries')
@@ -198,7 +208,7 @@ export default function Home() {
     }
 
     if (data) {
-      const newEntry = { ...data, date: new Date(`${data.date}T00:00:00`) } as Entry;
+      const newEntry = { ...data, date: parseDateFromDB(data.date) } as Entry;
       setEntries((prevEntries) =>
         prevEntries.map((e) => (e.id === id ? newEntry : e)).sort((a, b) => {
             const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
@@ -352,3 +362,5 @@ export default function Home() {
     </div>
   );
 }
+
+    

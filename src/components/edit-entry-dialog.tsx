@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { foodIntakeSchema, bowelHabitsSchema, flatulenceSchema, editEntrySchema } from "@/lib/schemas";
 import type { Entry } from "@/lib/types";
 import { format } from "date-fns";
-import { formatInTimeZone, toDate } from 'date-fns-tz';
+import { formatInTimeZone } from 'date-fns-tz';
 import { CalendarIcon, PlusCircle, Trash2, Wind, ChevronsRight, Smile, AlertCircle, Utensils } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -77,10 +77,9 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
 
     React.useEffect(() => {
         if (isOpen && entry) {
-            const entryDate = toDate(entry.date, { timeZone: 'UTC' });
             form.reset({
                 ...entry,
-                date: entryDate,
+                date: entry.date,
                 time: 'time' in entry ? entry.time : '00:00',
             });
         }
@@ -166,7 +165,7 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
                             !field.value && "text-muted-foreground"
                           )}
                         >
-                          {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                          {field.value ? format(field.value, "PPP", { timeZone: 'UTC' }) : <span>Pick a date</span>}
                           <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                         </Button>
                       </FormControl>
@@ -319,3 +318,5 @@ function FlatulenceFields({ form }: { form: any }) {
         </>
     )
 }
+
+    

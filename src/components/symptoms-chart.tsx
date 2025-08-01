@@ -3,6 +3,7 @@
 
 import { Activity } from "lucide-react";
 import { format } from "date-fns";
+import { formatInTimeZone } from 'date-fns-tz';
 import {
   Bar,
   BarChart,
@@ -45,7 +46,7 @@ const chartConfig = {
 export default function SymptomsChart({ entries }: SymptomsChartProps) {
   
   const dataByDate = entries.reduce((acc, entry) => {
-    const date = format(new Date(entry.date), "MMM d");
+    const date = formatInTimeZone(entry.date, "UTC", "MMM d");
     if (!acc[date]) {
         acc[date] = { date, flatulence: 0, bowelHabits: 0 };
     }
@@ -112,3 +113,5 @@ export default function SymptomsChart({ entries }: SymptomsChartProps) {
     </Card>
   );
 }
+
+    

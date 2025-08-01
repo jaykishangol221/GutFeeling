@@ -3,7 +3,8 @@
 
 import * as React from "react";
 import { NotebookText, Wind, ChevronsRight, Utensils, Clock, Camera, Trash2, Pencil } from "lucide-react";
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 import type { Entry } from "@/lib/types";
 import {
   Card,
@@ -122,7 +123,7 @@ export default function EntriesList({ entries, isLoading, onUpdateEntry, onDelet
   });
 
   const groupedEntries: Record<string, Entry[]> = sortedEntries.reduce((acc, entry) => {
-    const date = format(new Date(entry.date), "yyyy-MM-dd");
+    const date = formatInTimeZone(entry.date, 'UTC', 'yyyy-MM-dd');
     if (!acc[date]) {
       acc[date] = [];
     }
@@ -147,7 +148,7 @@ export default function EntriesList({ entries, isLoading, onUpdateEntry, onDelet
           <div className="space-y-6">
             {Object.entries(groupedEntries).map(([date, entriesOnDate]) => (
                 <div key={date}>
-                    <h3 className="text-lg font-semibold mb-2 sticky top-0 bg-card/90 py-2 backdrop-blur-sm">{format(parseISO(date), "MMMM d, yyyy")}</h3>
+                    <h3 className="text-lg font-semibold mb-2 sticky top-0 bg-card/90 py-2 backdrop-blur-sm">{format(new Date(date), "MMMM d, yyyy", { timeZone: 'UTC' })}</h3>
                     <ul className="space-y-3 border-l-2 border-border ml-2 pl-4">
                         {entriesOnDate.map((entry) => (
                            <li key={entry.id} className="group flex gap-4">
@@ -213,3 +214,5 @@ export default function EntriesList({ entries, isLoading, onUpdateEntry, onDelet
     </Card>
   );
 }
+
+    
