@@ -122,52 +122,81 @@ export default function Home() {
   };
 
   const handleUpdateEntry = async (updatedEntry: Entry) => {
-    const { id, ...updateData } = updatedEntry;
+    const { id, type, date, time } = updatedEntry;
 
-    const submissionData = {
-        ...updateData,
-        date: format(new Date(updateData.date), 'yyyy-MM-dd'),
-        // Ensure empty string becomes null for the database
-        associated_symptoms: updateData.associated_symptoms || null,
+    let updateData: any = {
+      type,
+      date: format(new Date(date), 'yyyy-MM-dd'),
+      time,
     };
     
-    // @ts-ignore
-    delete submissionData.photo; // Remove photo file object if it exists
-    
-    // Clean the object, removing any keys with undefined values to prevent db errors
-    Object.keys(submissionData).forEach(key => {
-        // @ts-ignore
-        if (submissionData[key] === undefined) {
-            // @ts-ignore
-            delete submissionData[key];
-        }
-    });
+    if (type === 'food') {
+      const foodEntry = updatedEntry as FoodIntake;
+      updateData = {
+        ...updateData,
+        food_items: foodEntry.food_items,
+        associated_symptoms: foodEntry.associated_symptoms || null,
+        photo_url: foodEntry.photo_url || null,
+        // Set other types to null
+        consistency: null,
+        urgency: null,
+        completeness: null,
+        severity: null,
+      };
+    } else if (type === 'bowel') {
+      const bowelEntry = updatedEntry as BowelHabits;
+      updateData = {
+        ...updateData,
+        consistency: bowelEntry.consistency,
+        urgency: bowelEntry.urgency,
+        completeness: bowelEntry.completeness,
+        // Set other types to null
+        food_items: null,
+        associated_symptoms: null,
+        photo_url: null,
+        severity: null,
+      };
+    } else if (type === 'flatulence') {
+      const flatulenceEntry = updatedEntry as Flatulence;
+      updateData = {
+        ...updateData,
+        severity: flatulenceEntry.severity,
+        associated_symptoms: flatulenceEntry.associated_symptoms || null,
+        // Set other types to null
+        food_items: null,
+        photo_url: null,
+        consistency: null,
+        urgency: null,
+        completeness: null,
+      };
+    }
 
     const { data, error } = await supabase
-        .from('entries')
-        .update(submissionData)
-        .eq('id', id)
-        .select()
-        .single();
+      .from('entries')
+      .update(updateData)
+      .eq('id', id)
+      .select()
+      .single();
 
     if (error) {
-        console.error('Error updating entry:', error);
-        toast({
-            variant: 'destructive',
-            title: 'Update Failed',
-            description: 'Your entry could not be updated.',
-        });
-        return;
+      console.error('Error updating entry:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Update Failed',
+        description: 'Your entry could not be updated.',
+      });
+      return;
     }
 
     if (data) {
-        // The data from supabase will have date as string, need to convert it back to Date object
-        const newEntry = { ...data, date: new Date(data.date) } as Entry;
-        setEntries(prevEntries => prevEntries.map(e => e.id === id ? newEntry : e));
-        toast({
-            title: 'Entry Updated',
-            description: 'Your entry has been successfully updated.',
-        });
+      const newEntry = { ...data, date: new Date(data.date) } as Entry;
+      setEntries((prevEntries) =>
+        prevEntries.map((e) => (e.id === id ? newEntry : e))
+      );
+      toast({
+        title: 'Entry Updated',
+        description: 'Your entry has been successfully updated.',
+      });
     }
   };
 
