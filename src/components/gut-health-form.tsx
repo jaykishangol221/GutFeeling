@@ -227,24 +227,35 @@ function FoodItemsArray({ control }: { control: any }) {
     });
 
     return (
-        <div className="space-y-2">
+        <div className="space-y-4">
             <FormLabel>Food Items</FormLabel>
-            {fields.map((item, itemIndex) => (
-                <div key={item.id} className="flex items-center gap-2">
-                    <FormField name={`food_items.${itemIndex}.name`} control={control} render={({ field }) => (
-                        <FormItem className="flex-1">
-                           <FormControl>
-                            <Input placeholder="Food name" {...field} />
-                          </FormControl>
-                          <FormMessage/>
-                        </FormItem>
-                    )}/>
-                    <FormField name={`food_items.${itemIndex}.quantity`} control={control} render={({ field }) => (
-                        <FormItem className="flex-1"><FormControl><Input placeholder="Quantity" {...field}/></FormControl><FormMessage/></FormItem>
-                    )}/>
-                    <Button type="button" variant="ghost" size="icon" onClick={() => remove(itemIndex)}><Trash2 className="h-4 w-4"/></Button>
-                </div>
-            ))}
+            <div className="space-y-2">
+                {fields.map((item, itemIndex) => (
+                    <div key={item.id} className="flex items-start gap-2">
+                        <div className="flex-1 space-y-1">
+                            <FormField name={`food_items.${itemIndex}.name`} control={control} render={({ field }) => (
+                                <FormItem>
+                                    <FormControl>
+                                        <Input placeholder="Food name" {...field} />
+                                    </FormControl>
+                                    <FormMessage/>
+                                </FormItem>
+                            )}/>
+                        </div>
+                         <div className="flex-1 space-y-1">
+                            <FormField name={`food_items.${itemIndex}.quantity`} control={control} render={({ field }) => (
+                                <FormItem>
+                                    <FormControl>
+                                        <Input placeholder="Quantity" {...field}/>
+                                    </FormControl>
+                                    <FormMessage/>
+                                </FormItem>
+                            )}/>
+                        </div>
+                        <Button type="button" variant="ghost" size="icon" onClick={() => remove(itemIndex)} className="mt-1"><Trash2 className="h-4 w-4"/></Button>
+                    </div>
+                ))}
+            </div>
             <Button type="button" variant="link" size="sm" onClick={() => append({ name: '', quantity: '' })}>
                 <PlusCircle className="mr-2 h-4 w-4" /> Add Item
             </Button>

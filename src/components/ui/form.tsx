@@ -11,6 +11,7 @@ import {
   type FieldPath,
   type FieldValues,
 } from "react-hook-form"
+import { XCircle } from "lucide-react";
 
 import { cn } from "@/lib/utils"
 import { Label } from "@/components/ui/label"
@@ -147,11 +148,14 @@ const FormMessage = React.forwardRef<
   React.HTMLAttributes<HTMLParagraphElement>
 >(({ className, children, ...props }, ref) => {
   const { error, formMessageId } = useFormField()
-  const body = error ? String(error?.message ?? "") : children
+  const body = error ? String(error?.message) : children
 
   if (!body) {
     return null
   }
+
+  const errorCount = (body.match(/issue/g) || []).length;
+  const issueText = `${errorCount} issue${errorCount > 1 ? 's' : ''}`;
 
   return (
     <p
@@ -160,7 +164,10 @@ const FormMessage = React.forwardRef<
       className={cn("text-sm font-medium text-destructive", className)}
       {...props}
     >
-      {body}
+       <div className="inline-flex items-center gap-x-2 rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive ring-1 ring-inset ring-destructive/20">
+        <XCircle className="h-4 w-4" />
+        {error ? error.message : children}
+      </div>
     </p>
   )
 })
