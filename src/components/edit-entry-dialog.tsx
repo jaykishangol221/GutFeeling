@@ -4,8 +4,8 @@
 import * as React from 'react';
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { entrySchema, foodIntakeSchema, bowelHabitsSchema, flatulenceSchema } from "@/lib/schemas";
-import type { Entry, FoodIntake, BowelHabits, Flatulence } from "@/lib/types";
+import { foodIntakeSchema, bowelHabitsSchema, flatulenceSchema, editEntrySchema } from "@/lib/schemas";
+import type { Entry } from "@/lib/types";
 import { format } from "date-fns";
 import { CalendarIcon, PlusCircle, Trash2, Wind, ChevronsRight, Smile, AlertCircle, Utensils } from "lucide-react";
 
@@ -33,7 +33,7 @@ const bristolScale = {
   7: "Type 7: Watery, no solid pieces, entirely liquid",
 };
 
-const parseTimeFromDB = (time: string) => {
+const parseTimeFromDB = (time: string | undefined) => {
     if (!time || !time.includes(':')) return { hour: 12, minute: 0, period: 'pm' as 'am' | 'pm'};
     const [h, m] = time.split(':').map(Number);
     const period = h >= 12 ? 'pm' : 'am';
@@ -66,7 +66,7 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
             case 'food': return foodIntakeSchema;
             case 'bowel': return bowelHabitsSchema;
             case 'flatulence': return flatulenceSchema;
-            default: return entrySchema;
+            default: return editEntrySchema; // Fallback, though should not be hit
         }
     }
     
@@ -76,7 +76,7 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
     });
 
     React.useEffect(() => {
-        if (isOpen) {
+        if (isOpen && entry) {
             form.reset({
                 ...entry,
                 date: new Date(entry.date),
@@ -135,10 +135,11 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
 
     // When the initial values change (i.e. a new entry is selected for editing), update the local state.
     React.useEffect(() => {
-        setHour(initialHour);
-        setMinute(initialMinute);
-        setPeriod(initialPeriod);
-    }, [initialHour, initialMinute, initialPeriod]);
+        const { hour, minute, period } = parseTimeFromDB(timeValue);
+        setHour(hour);
+        setMinute(minute);
+        setPeriod(period);
+    }, [timeValue]);
 
     // When the user changes the time, update the form's 'time' field.
     React.useEffect(() => {
@@ -212,7 +213,7 @@ function FoodFields({ form }: { form: any }) {
         <>
             <FoodItemsArray control={form.control} />
             <FormField control={form.control} name="associated_symptoms" render={({ field }) => (
-              <FormItem><FormLabel>Symptoms after Meal</FormLabel><FormControl><Textarea placeholder="e.g., bloating, gas (comma-separated)" {...field} /></FormControl><FormMessage /></FormItem>
+              <FormItem><FormLabel>Symptoms after Meal</FormLabel><FormControl><Textarea placeholder="e.g., bloating, gas (comma-separated)" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
             )}/>
             {/* Note: Photo editing is not implemented in this version */}
         </>
@@ -270,7 +271,7 @@ function BowelFields({ form }: { form: any }) {
                 <FormLabel>Consistency (Bristol Stool Scale)</FormLabel>
                 <p className="text-sm text-muted-foreground">{bristolScale[field.value as keyof typeof bristolScale]}</p>
                 <FormControl>
-                  <Slider min={1} max={7} step={1} defaultValue={[field.value]} onValueChange={(vals) => field.onChange(vals[0])} />
+                  <Slider min={1} max={7} step={1} value={[field.value]} onValueChange={(vals) => field.onChange(vals[0])} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -293,7 +294,7 @@ function FlatulenceFields({ form }: { form: any }) {
             <FormField control={form.control} name="severity" render={({ field }) => (
               <FormItem>
                 <FormLabel>Severity</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl><SelectTrigger><SelectValue placeholder="Select severity" /></SelectTrigger></FormControl>
                   <SelectContent>
                     <SelectItem value="mild">Mild</SelectItem>
@@ -307,7 +308,7 @@ function FlatulenceFields({ form }: { form: any }) {
             <FormField control={form.control} name="associated_symptoms" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Associated Symptoms</FormLabel>
-                  <FormControl><Textarea placeholder="e.g., bloating, pain (comma-separated)" {...field} /></FormControl>
+                  <FormControl><Textarea placeholder="e.g., bloating, pain (comma-separated)" {...field} value={field.value ?? ''} /></FormControl>
                   <FormMessage />
                 </FormItem>
             )}/>

@@ -30,6 +30,7 @@ export default function Home() {
         .from('entries')
         .select('*')
         .order('date', { ascending: true })
+        // @ts-ignore
         .order('time', { ascending: true });
 
       if (error) {
@@ -123,15 +124,20 @@ export default function Home() {
   const handleUpdateEntry = async (updatedEntry: Entry) => {
     const { id, ...updateData } = updatedEntry;
 
+    // Ensure associated_symptoms is a string or null
+    if ('associated_symptoms' in updateData && Array.isArray(updateData.associated_symptoms)) {
+        updateData.associated_symptoms = updateData.associated_symptoms.join(', ');
+    }
+    
+    // Remove client-side only fields that shouldn't be sent to db
+    // @ts-ignore
+    delete updateData.photo;
+
     // Format date for Supabase
     const submissionData = {
         ...updateData,
         date: format(new Date(updateData.date), 'yyyy-MM-dd')
     };
-
-    // Remove client-side only fields
-    // @ts-ignore
-    delete submissionData.photo;
 
     const { data, error } = await supabase
         .from('entries')
@@ -151,7 +157,9 @@ export default function Home() {
     }
 
     if (data) {
-        setEntries(prevEntries => prevEntries.map(e => e.id === id ? { ...data, date: new Date(data.date) } as Entry : e));
+        // The data from supabase will have date as string, need to convert it back to Date object
+        const newEntry = { ...data, date: new Date(data.date) } as Entry;
+        setEntries(prevEntries => prevEntries.map(e => e.id === id ? newEntry : e));
         toast({
             title: 'Entry Updated',
             description: 'Your entry has been successfully updated.',
@@ -193,12 +201,15 @@ export default function Home() {
           flatulence: [],
         };
       }
+      
+      let associated_symptoms: string[] = [];
+      if ('associated_symptoms' in entry && typeof entry.associated_symptoms === 'string') {
+        associated_symptoms = entry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
+      }
 
       const formattedEntry = {
         ...entry,
-        associated_symptoms: 'associated_symptoms' in entry
-          ? entry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? []
-          : [],
+        associated_symptoms,
       };
 
       if (entry.type === 'food') {

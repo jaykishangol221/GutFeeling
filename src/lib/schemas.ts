@@ -13,10 +13,10 @@ export const foodIntakeSchema = z.object({
   date: z.date({ required_error: "Date of entry is required." }),
   time: z.string().min(1, "Time is required."),
   food_items: z.array(foodItemSchema).min(1, "At least one food item is required."),
-  associated_symptoms: z.string().optional(),
+  associated_symptoms: z.string().optional().nullable(),
   photo: z
     .any()
-    .refine((files) => files?.length <= 1, "Only one image is allowed.")
+    .refine((files) => !files || files?.length <= 1, "Only one image is allowed.")
     .refine((files) => !files || files?.[0]?.size <= MAX_FILE_SIZE, `Max file size is 5MB.`)
     .refine(
       (files) => !files || ACCEPTED_IMAGE_TYPES.includes(files?.[0]?.type),
@@ -31,7 +31,7 @@ export const flatulenceSchema = z.object({
   date: z.date({ required_error: "Date of entry is required." }),
   time: z.string().min(1, "Time is required."),
   severity: z.enum(["mild", "moderate", "severe"], {required_error: "Severity is required."}),
-  associated_symptoms: z.string().optional(),
+  associated_symptoms: z.string().optional().nullable(),
 });
 
 export const bowelHabitsSchema = z.object({
@@ -81,3 +81,19 @@ export const gutHealthDaySchema = z.object({
 
 
 export const analyzeTriggerFoodsInputSchema = z.array(gutHealthDaySchema).describe('An array of gut health data grouped by day.');
+
+// This is a special schema for the edit dialog, which needs to handle all possible fields.
+// It helps ensure type safety when resetting the form.
+export const editEntrySchema = z.intersection(
+  z.object({
+    id: z.number(),
+    type: z.enum(['food', 'bowel', 'flatulence']),
+    date: z.date(),
+    time: z.string(),
+  }),
+  z.union([
+    foodIntakeSchema.partial(),
+    bowelHabitsSchema.partial(),
+    flatulenceSchema.partial(),
+  ])
+);
