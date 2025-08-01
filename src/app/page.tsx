@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -119,6 +120,64 @@ export default function Home() {
     });
   };
 
+  const handleUpdateEntry = async (updatedEntry: Entry) => {
+    // @ts-ignore
+    const { id, ...updateData } = updatedEntry;
+
+    // Handle photo changes if necessary (this example doesn't, but could be extended)
+    // For simplicity, we assume photo_url is either existing or null
+    // @ts-ignore
+    delete updateData.photo;
+
+    const { data, error } = await supabase
+        .from('entries')
+        .update(updateData)
+        .eq('id', id)
+        .select()
+        .single();
+
+    if (error) {
+        console.error('Error updating entry:', error);
+        toast({
+            variant: 'destructive',
+            title: 'Update Failed',
+            description: 'Your entry could not be updated.',
+        });
+        return;
+    }
+
+    if (data) {
+        setEntries(prevEntries => prevEntries.map(e => e.id === id ? { ...data, date: new Date(data.date) } as Entry : e));
+        toast({
+            title: 'Entry Updated',
+            description: 'Your entry has been successfully updated.',
+        });
+    }
+  };
+
+  const handleDeleteEntry = async (entryId: number) => {
+    const { error } = await supabase
+      .from('entries')
+      .delete()
+      .eq('id', entryId);
+
+    if (error) {
+        console.error('Error deleting entry:', error);
+        toast({
+            variant: 'destructive',
+            title: 'Delete Failed',
+            description: 'Your entry could not be deleted.',
+        });
+        return;
+    }
+    
+    setEntries(prevEntries => prevEntries.filter(e => e.id !== entryId));
+    toast({
+        title: 'Entry Deleted',
+        description: 'Your entry has been successfully deleted.',
+    });
+  };
+
   const groupEntriesByDay = (entries: Entry[]): AnalyzeTriggerFoodsInput => {
     const grouped = entries.reduce((acc, entry) => {
       const dateStr = format(entry.date, 'yyyy-MM-dd');
@@ -209,7 +268,12 @@ export default function Home() {
               <TriggerFoodAnalysis onAnalyze={handleAnalyze} analysis={analysis} isAnalyzing={isAnalyzing} />
               <SymptomsChart entries={entries} />
             </div>
-            <EntriesList entries={entries} isLoading={loading}/>
+            <EntriesList 
+              entries={entries} 
+              isLoading={loading}
+              onUpdateEntry={handleUpdateEntry}
+              onDeleteEntry={handleDeleteEntry}
+            />
           </div>
         </div>
       </main>

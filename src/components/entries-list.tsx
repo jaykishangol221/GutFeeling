@@ -1,6 +1,8 @@
+
 "use client";
 
-import { NotebookText, Wind, ChevronsRight, Utensils, Clock, Camera } from "lucide-react";
+import * as React from "react";
+import { NotebookText, Wind, ChevronsRight, Utensils, Clock, Camera, Trash2, Pencil } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import type { Entry } from "@/lib/types";
 import {
@@ -12,10 +14,26 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+import EditEntryDialog from "./edit-entry-dialog";
+
 
 interface EntriesListProps {
   entries: Entry[];
   isLoading: boolean;
+  onUpdateEntry: (entry: Entry) => void;
+  onDeleteEntry: (id: number) => void;
 }
 
 const EntryIcon = ({ type }: { type: Entry['type'] }) => {
@@ -93,7 +111,9 @@ const LoadingSkeleton = () => (
 );
 
 
-export default function EntriesList({ entries, isLoading }: EntriesListProps) {
+export default function EntriesList({ entries, isLoading, onUpdateEntry, onDeleteEntry }: EntriesListProps) {
+  const [editingEntry, setEditingEntry] = React.useState<Entry | null>(null);
+
   const sortedEntries = [...entries].sort((a, b) => {
     const dateComp = new Date(b.date).getTime() - new Date(a.date).getTime();
     if (dateComp !== 0) return dateComp;
@@ -118,7 +138,7 @@ export default function EntriesList({ entries, isLoading }: EntriesListProps) {
           <NotebookText className="h-6 w-6 text-primary" />
           Your Journal
         </CardTitle>
-        <CardDescription>Review your past entries.</CardDescription>
+        <CardDescription>Review and manage your past entries.</CardDescription>
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -129,15 +149,44 @@ export default function EntriesList({ entries, isLoading }: EntriesListProps) {
                 <div key={date}>
                     <h3 className="text-lg font-semibold mb-2 sticky top-0 bg-card/90 py-2 backdrop-blur-sm">{format(parseISO(date), "MMMM d, yyyy")}</h3>
                     <ul className="space-y-3 border-l-2 border-border ml-2 pl-4">
-                        {entriesOnDate.map((entry, index) => (
-                           <li key={index} className="flex gap-4">
+                        {entriesOnDate.map((entry) => (
+                           <li key={entry.id} className="group flex gap-4">
                              <div className="flex flex-col items-center">
                                 <EntryIcon type={entry.type}/>
                              </div>
                              <div className="flex-grow">
-                                <p className="font-semibold flex items-center gap-2"><Clock className="h-4 w-4 text-muted-foreground"/>{entry.time}</p>
-                                <div className="text-sm text-muted-foreground">
-                                    <EntryDetails entry={entry} />
+                                <div className="flex justify-between items-start">
+                                    <div>
+                                        <p className="font-semibold flex items-center gap-2"><Clock className="h-4 w-4 text-muted-foreground"/>{entry.time}</p>
+                                        <div className="text-sm text-muted-foreground">
+                                            <EntryDetails entry={entry} />
+                                        </div>
+                                    </div>
+                                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditingEntry(entry)}>
+                                            <Pencil className="h-4 w-4" />
+                                        </Button>
+                                        <AlertDialog>
+                                          <AlertDialogTrigger asChild>
+                                              <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive">
+                                                  <Trash2 className="h-4 w-4" />
+                                              </Button>
+                                          </AlertDialogTrigger>
+                                          <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                              <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                              <AlertDialogDescription>
+                                                This action cannot be undone. This will permanently delete your entry.
+                                              </AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                              <AlertDialogAction onClick={() => onDeleteEntry(entry.id)}>Delete</AlertDialogAction>
+                                            </AlertDialogFooter>
+                                          </AlertDialogContent>
+                                        </AlertDialog>
+
+                                    </div>
                                 </div>
                              </div>
                            </li>
@@ -152,6 +201,15 @@ export default function EntriesList({ entries, isLoading }: EntriesListProps) {
           </p>
         )}
       </CardContent>
+      
+      {editingEntry && (
+        <EditEntryDialog
+            entry={editingEntry}
+            isOpen={!!editingEntry}
+            onClose={() => setEditingEntry(null)}
+            onSave={onUpdateEntry}
+        />
+      )}
     </Card>
   );
 }
