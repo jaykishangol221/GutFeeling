@@ -126,13 +126,15 @@ export default function Home() {
 
     const submissionData = {
         ...updateData,
-        date: format(new Date(updateData.date), 'yyyy-MM-dd')
+        date: format(new Date(updateData.date), 'yyyy-MM-dd'),
+        // Ensure empty string becomes null for the database
+        associated_symptoms: updateData.associated_symptoms || null,
     };
     
     // @ts-ignore
-    delete submissionData.photo;
+    delete submissionData.photo; // Remove photo file object if it exists
     
-    // Clean the object, removing any keys with undefined values
+    // Clean the object, removing any keys with undefined values to prevent db errors
     Object.keys(submissionData).forEach(key => {
         // @ts-ignore
         if (submissionData[key] === undefined) {
