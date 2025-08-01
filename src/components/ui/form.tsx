@@ -154,11 +154,8 @@ const FormMessage = React.forwardRef<
     return null
   }
 
-  const errorCount = (body.match(/issue/g) || []).length;
-  const issueText = `${errorCount} issue${errorCount > 1 ? 's' : ''}`;
-
   return (
-    <p
+    <div
       ref={ref}
       id={formMessageId}
       className={cn("text-sm font-medium text-destructive", className)}
@@ -168,7 +165,7 @@ const FormMessage = React.forwardRef<
         <XCircle className="h-4 w-4" />
         {error ? error.message : children}
       </div>
-    </p>
+    </div>
   )
 })
 FormMessage.displayName = "FormMessage"
