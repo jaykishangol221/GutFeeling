@@ -43,7 +43,7 @@ export default function Home() {
         });
       } else if (data) {
         // The data from supabase will have date as string, need to convert it back to Date object
-        const formattedEntries = data.map(e => ({...e, date: new Date(`${e.date}T00:00:00`)}));
+        const formattedEntries = data.map(e => ({...e, date: new Date(`${e.date}#UTC`)}));
         setEntries(formattedEntries);
       } else {
         // Handle case where data is null but there is no error, often due to RLS
@@ -115,7 +115,7 @@ export default function Home() {
     }
 
     if (dbData) {
-        const returnedEntry = { ...dbData, date: new Date(`${dbData.date}T00:00:00`) } as Entry;
+        const returnedEntry = { ...dbData, date: new Date(`${dbData.date}#UTC`) } as Entry;
         setEntries(prevEntries => [...prevEntries, returnedEntry].sort((a, b) => {
             const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
             if (dateComparison !== 0) return dateComparison;
@@ -126,7 +126,7 @@ export default function Home() {
 
     toast({
       title: "Entry Added",
-      description: `Your entry for ${format(new Date(dateFormatted), "MMMM d, yyyy")} has been saved.`,
+      description: `Your entry for ${format(new Date(dateFormatted + '#UTC'), "MMMM d, yyyy")} has been saved.`,
     });
   };
 
@@ -139,7 +139,6 @@ export default function Home() {
     let updateData: any = {
       date: dateFormatted,
       time: updatedEntry.time,
-      type: type,
     };
     
     if (type === 'food') {
@@ -182,13 +181,10 @@ export default function Home() {
         completeness: null,
       };
     }
-    
-    // Remove id from the update payload
-    const { id: entryId, ...payload } = updateData;
 
     const { data, error } = await supabase
       .from('entries')
-      .update(payload)
+      .update(updateData)
       .eq('id', id)
       .select()
       .single();
@@ -204,7 +200,7 @@ export default function Home() {
     }
 
     if (data) {
-      const newEntry = { ...data, date: new Date(`${data.date}T00:00:00`) } as Entry;
+      const newEntry = { ...data, date: new Date(`${data.date}#UTC`) } as Entry;
       setEntries((prevEntries) =>
         prevEntries.map((e) => (e.id === id ? newEntry : e)).sort((a, b) => {
             const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
@@ -358,3 +354,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
