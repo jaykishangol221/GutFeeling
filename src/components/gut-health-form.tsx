@@ -9,7 +9,7 @@ import { CalendarIcon, PlusCircle, Trash2, Wind, ChevronsRight, Smile, AlertCirc
 
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormProvider } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
@@ -51,19 +51,19 @@ export default function GutHealthForm({ onSubmit }: GutHealthFormProps) {
     defaultValues: { type: 'flatulence', date: new Date(), time: format(new Date(), 'HH:mm'), severity: "mild", associated_symptoms: "" },
   });
 
-
-  const onFormSubmit = (type: 'food' | 'bowel' | 'flatulence') => async () => {
-    let form;
-    if (type === 'food') form = foodForm;
-    else if (type === 'bowel') form = bowelForm;
-    else form = flatulenceForm;
-    
-    await form.handleSubmit((data) => {
-        onSubmit(data);
-        form.reset();
-    })();
+  const handleFoodSubmit = (data: FoodIntake) => {
+    onSubmit(data);
+    foodForm.reset();
   }
-  
+  const handleBowelSubmit = (data: BowelHabits) => {
+    onSubmit(data);
+    bowelForm.reset();
+  }
+  const handleFlatulenceSubmit = (data: Flatulence) => {
+    onSubmit(data);
+    flatulenceForm.reset();
+  }
+
   return (
     <Card className="w-full">
       <CardHeader>
@@ -80,10 +80,10 @@ export default function GutHealthForm({ onSubmit }: GutHealthFormProps) {
           
           <TabsContent value="food">
             <Form {...foodForm}>
-              <form onSubmit={onFormSubmit('food')} className="space-y-6 pt-4">
-                <SharedDateAndTimeFields />
-                <FoodItemsArray />
-                <FormField name="associated_symptoms" render={({ field }) => (
+              <form onSubmit={foodForm.handleSubmit(handleFoodSubmit)} className="space-y-6 pt-4">
+                <SharedDateAndTimeFields control={foodForm.control} />
+                <FoodItemsArray control={foodForm.control} />
+                <FormField control={foodForm.control} name="associated_symptoms" render={({ field }) => (
                   <FormItem><FormLabel>Symptoms after Meal</FormLabel><FormControl><Textarea placeholder="e.g., bloating, gas (comma-separated)" {...field} /></FormControl><FormMessage /></FormItem>
                 )}/>
                 <Button type="submit" className="w-full bg-accent hover:bg-accent/90">Add Food Entry</Button>
@@ -93,9 +93,9 @@ export default function GutHealthForm({ onSubmit }: GutHealthFormProps) {
           
           <TabsContent value="bowel">
             <Form {...bowelForm}>
-              <form onSubmit={onFormSubmit('bowel')} className="space-y-6 pt-4">
-                <SharedDateAndTimeFields />
-                <FormField name="consistency" render={({ field }) => (
+              <form onSubmit={bowelForm.handleSubmit(handleBowelSubmit)} className="space-y-6 pt-4">
+                <SharedDateAndTimeFields control={bowelForm.control} />
+                <FormField control={bowelForm.control} name="consistency" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Consistency (Bristol Stool Scale)</FormLabel>
                     <p className="text-sm text-muted-foreground">{bristolScale[field.value as keyof typeof bristolScale]}</p>
@@ -106,10 +106,10 @@ export default function GutHealthForm({ onSubmit }: GutHealthFormProps) {
                   </FormItem>
                 )}/>
                 <div className="flex gap-4">
-                  <FormField name="urgency" render={({ field }) => (
+                  <FormField control={bowelForm.control} name="urgency" render={({ field }) => (
                     <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm flex-1"><div className="space-y-0.5"><FormLabel>Urgency <AlertCircle className="inline h-4 w-4 ml-1"/></FormLabel></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl></FormItem>
                   )}/>
-                  <FormField name="completeness" render={({ field }) => (
+                  <FormField control={bowelForm.control} name="completeness" render={({ field }) => (
                     <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm flex-1"><div className="space-y-0.5"><FormLabel>Completeness <Smile className="inline h-4 w-4 ml-1"/></FormLabel></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl></FormItem>
                   )}/>
                 </div>
@@ -120,9 +120,9 @@ export default function GutHealthForm({ onSubmit }: GutHealthFormProps) {
 
           <TabsContent value="flatulence">
              <Form {...flatulenceForm}>
-              <form onSubmit={onFormSubmit('flatulence')} className="space-y-6 pt-4">
-                <SharedDateAndTimeFields />
-                <FormField name="severity" render={({ field }) => (
+              <form onSubmit={flatulenceForm.handleSubmit(handleFlatulenceSubmit)} className="space-y-6 pt-4">
+                <SharedDateAndTimeFields control={flatulenceForm.control} />
+                <FormField control={flatulenceForm.control} name="severity" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Severity</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
@@ -136,7 +136,7 @@ export default function GutHealthForm({ onSubmit }: GutHealthFormProps) {
                     <FormMessage />
                   </FormItem>
                 )}/>
-                <FormField name="associated_symptoms" render={({ field }) => (
+                <FormField control={flatulenceForm.control} name="associated_symptoms" render={({ field }) => (
                     <FormItem>
                       <FormLabel>Associated Symptoms</FormLabel>
                       <FormControl><Textarea placeholder="e.g., bloating, pain (comma-separated)" {...field} /></FormControl>
@@ -153,12 +153,11 @@ export default function GutHealthForm({ onSubmit }: GutHealthFormProps) {
   );
 }
 
-function SharedDateAndTimeFields() {
-    const form = useFormContext();
+function SharedDateAndTimeFields({ control }: { control: any }) {
     return (
         <div className="flex gap-4">
             <FormField
-              control={form.control}
+              control={control}
               name="date"
               render={({ field }) => (
                 <FormItem className="flex flex-col flex-1">
@@ -194,7 +193,7 @@ function SharedDateAndTimeFields() {
             />
              <FormField
                 name="time"
-                control={form.control}
+                control={control}
                 render={({ field }) => (
                     <FormItem className="flex-1"><FormLabel>Time</FormLabel><FormControl><Input type="time" {...field} /></FormControl><FormMessage /></FormItem>
                 )}
@@ -204,8 +203,7 @@ function SharedDateAndTimeFields() {
 }
 
 
-function FoodItemsArray() {
-    const { control } = useFormContext<FoodIntake>();
+function FoodItemsArray({ control }: { control: any }) {
     const { fields, append, remove } = useFieldArray({
         control,
         name: "food_items",
