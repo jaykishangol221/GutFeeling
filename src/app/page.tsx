@@ -127,6 +127,7 @@ export default function Home() {
     let updateData: any = {
       date: format(new Date(updatedEntry.date), 'yyyy-MM-dd'),
       time: updatedEntry.time,
+      type: type,
     };
     
     if (type === 'food') {
@@ -136,7 +137,7 @@ export default function Home() {
         food_items: foodEntry.food_items,
         associated_symptoms: foodEntry.associated_symptoms || null,
         photo_url: foodEntry.photo_url || null,
-        // Set other types to null
+        // Set other types to null to ensure data integrity
         consistency: null,
         urgency: null,
         completeness: null,
@@ -242,7 +243,11 @@ export default function Home() {
       let associated_symptoms: string[] = [];
       if ('associated_symptoms' in entry && typeof entry.associated_symptoms === 'string') {
         associated_symptoms = entry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
+      } else if ('associated_symptoms' in entry && Array.isArray(entry.associated_symptoms)) {
+        // @ts-ignore
+        associated_symptoms = entry.associated_symptoms;
       }
+
 
       const formattedEntry = {
         ...entry,
@@ -338,5 +343,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
