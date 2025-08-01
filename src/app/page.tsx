@@ -65,7 +65,7 @@ export default function Home() {
     // Always format the date in UTC to prevent timezone issues.
     const dateFormatted = formatInTimeZone(data.date, 'UTC', 'yyyy-MM-dd');
     
-    let newEntry: Omit<Entry, 'id'> = { 
+    let newEntry: Omit<Entry, 'id' | 'created_at'> = { 
         ...data, 
         // @ts-ignore
         date: dateFormatted 
@@ -141,32 +141,39 @@ export default function Home() {
   };
 
   const handleUpdateEntry = async (updatedEntry: Entry) => {
-    const { id } = updatedEntry;
+    const { id, type } = updatedEntry;
     
     // Create a clean object for the update payload
-    const updateData: { [key: string]: any } = {
+    let updateData: { [key: string]: any } = {
         date: formatInTimeZone(updatedEntry.date, 'UTC', 'yyyy-MM-dd'),
         time: updatedEntry.time,
+        // Set all other optional fields to null by default
+        food_items: null,
+        associated_symptoms: null,
+        photo_url: updatedEntry.photo_url || null, // Preserve existing photo_url
+        consistency: null,
+        urgency: null,
+        completeness: null,
+        severity: null,
     };
 
     // Add fields specific to the entry type
-    if (updatedEntry.type === 'food') {
+    if (type === 'food') {
         updateData.food_items = updatedEntry.food_items;
         updateData.associated_symptoms = Array.isArray(updatedEntry.associated_symptoms) 
             ? updatedEntry.associated_symptoms 
             : updatedEntry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
-        updateData.photo_url = updatedEntry.photo_url;
-    } else if (updatedEntry.type === 'bowel') {
+    } else if (type === 'bowel') {
         updateData.consistency = updatedEntry.consistency;
         updateData.urgency = updatedEntry.urgency;
         updateData.completeness = updatedEntry.completeness;
-    } else if (updatedEntry.type === 'flatulence') {
+    } else if (type === 'flatulence') {
         updateData.severity = updatedEntry.severity;
         updateData.associated_symptoms = Array.isArray(updatedEntry.associated_symptoms) 
             ? updatedEntry.associated_symptoms 
             : updatedEntry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
     }
-
+    
     const { data, error } = await supabase
       .from('entries')
       .update(updateData)

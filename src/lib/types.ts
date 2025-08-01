@@ -1,4 +1,3 @@
-
 import type { z } from 'zod';
 import type {
   foodIntakeSchema,
@@ -22,38 +21,28 @@ export type BaseEntry = {
     user_id?: string;
     date: Date; // Use Date object on the client-side
     time: string;
+    type: 'food' | 'bowel' | 'flatulence';
+};
+
+export type FoodEntry = BaseEntry & Omit<FoodIntake, 'date' | 'time'> & {
+    type: 'food';
+    food_items: FoodItem[];
+    associated_symptoms?: string[] | null;
+    photo_url?: string | null;
+};
+
+export type BowelEntry = BaseEntry & Omit<BowelHabits, 'date' | 'time'> & {
+    type: 'bowel';
+};
+
+export type FlatulenceEntry = BaseEntry & Omit<Flatulence, 'date' | 'time'> & {
+    type: 'flatulence';
+    associated_symptoms?: string[] | null;
 };
 
 // The full Entry type is a union of specific entry types,
 // ensuring that fields are correctly typed based on the 'type' property.
-export type Entry = BaseEntry & (
-  | (Omit<FoodIntake, 'date' | 'time'> & {
-      food_items: FoodItem[];
-      associated_symptoms?: string[] | null;
-      photo_url?: string | null;
-      // Fields from other types are null
-      consistency?: null;
-      urgency?: null;
-      completeness?: null;
-      severity?: null;
-    })
-  | (Omit<BowelHabits, 'date' | 'time'> & {
-      // Fields from other types are null
-      food_items?: null;
-      associated_symptoms?: null;
-      photo_url?: null;
-      severity?: null;
-    })
-  | (Omit<Flatulence, 'date' | 'time'> & {
-      associated_symptoms?: string[] | null;
-      // Fields from other types are null
-      food_items?: null;
-      photo_url?: null;
-      consistency?: null;
-      urgency?: null;
-      completeness?: null;
-    })
-);
+export type Entry = FoodEntry | BowelEntry | FlatulenceEntry;
 
 
 // The input type for the Genkit AI flow for analyzing trigger foods.
