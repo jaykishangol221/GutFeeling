@@ -124,20 +124,22 @@ export default function Home() {
   const handleUpdateEntry = async (updatedEntry: Entry) => {
     const { id, ...updateData } = updatedEntry;
 
-    // Ensure associated_symptoms is a string or null
-    if ('associated_symptoms' in updateData && Array.isArray(updateData.associated_symptoms)) {
-        updateData.associated_symptoms = updateData.associated_symptoms.join(', ');
-    }
-    
-    // Remove client-side only fields that shouldn't be sent to db
-    // @ts-ignore
-    delete updateData.photo;
-
-    // Format date for Supabase
     const submissionData = {
         ...updateData,
         date: format(new Date(updateData.date), 'yyyy-MM-dd')
     };
+    
+    // @ts-ignore
+    delete submissionData.photo;
+    
+    // Clean the object, removing any keys with undefined values
+    Object.keys(submissionData).forEach(key => {
+        // @ts-ignore
+        if (submissionData[key] === undefined) {
+            // @ts-ignore
+            delete submissionData[key];
+        }
+    });
 
     const { data, error } = await supabase
         .from('entries')
