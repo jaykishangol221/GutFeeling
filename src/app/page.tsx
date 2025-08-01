@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { Leaf } from "lucide-react";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { formatInTimeZone } from 'date-fns-tz';
 import { analyzeTriggerFoods, AnalyzeTriggerFoodsOutput } from "@/ai/flows/analyze-trigger-foods";
 import type { Entry, FoodIntake, BowelHabits, Flatulence } from "@/lib/types";
@@ -16,8 +16,9 @@ import type { AnalyzeTriggerFoodsInput } from "@/lib/types";
 import { supabase } from "@/lib/supabase";
 
 const parseDateFromDB = (dateStr: string): Date => {
+  // Supabase date is 'YYYY-MM-DD'. We need to parse it as UTC to avoid timezone shifts.
   const [year, month, day] = dateStr.split('-').map(Number);
-  // Create a UTC date to avoid timezone issues
+  // Date.UTC returns a timestamp, new Date() converts it to a Date object in UTC.
   return new Date(Date.UTC(year, month - 1, day));
 }
 
@@ -119,7 +120,7 @@ export default function Home() {
     if (dbData) {
         const returnedEntry = { ...dbData, date: parseDateFromDB(dbData.date) } as Entry;
         setEntries(prevEntries => [...prevEntries, returnedEntry].sort((a, b) => {
-            const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
+            const dateComparison = a.date.getTime() - b.date.getTime();
             if (dateComparison !== 0) return dateComparison;
             // @ts-ignore
             return a.time.localeCompare(b.time);
@@ -128,7 +129,7 @@ export default function Home() {
 
     toast({
       title: "Entry Added",
-      description: `Your entry for ${format(parseDateFromDB(dateFormatted), "MMMM d, yyyy")} has been saved.`,
+      description: `Your entry for ${format(parseDateFromDB(dateFormatted), "MMMM d, yyyy", { timeZone: 'UTC' })} has been saved.`,
     });
   };
 
@@ -137,10 +138,9 @@ export default function Home() {
 
     const dateFormatted = formatInTimeZone(updatedEntry.date, 'UTC', 'yyyy-MM-dd');
 
-    let updateData: Partial<Omit<Entry, 'id' | 'date'>> & { date: string } = {
-        date: dateFormatted,
-        time: 'time' in updatedEntry ? updatedEntry.time : '00:00',
-        type: type,
+    let updateData: Partial<Omit<Entry, 'id' | 'date' | 'type'>> & { date: string } = {
+      date: dateFormatted,
+      time: 'time' in updatedEntry ? updatedEntry.time : '00:00',
     };
     
     if (type === 'food') {
@@ -181,15 +181,6 @@ export default function Home() {
         };
     }
     
-    // Clean up undefined values before sending to Supabase
-    Object.keys(updateData).forEach(key => {
-        // @ts-ignore
-        if (updateData[key] === undefined) {
-            // @ts-ignore
-            delete updateData[key];
-        }
-    });
-
     const { data, error } = await supabase
       .from('entries')
       .update(updateData)
@@ -211,7 +202,7 @@ export default function Home() {
       const newEntry = { ...data, date: parseDateFromDB(data.date) } as Entry;
       setEntries((prevEntries) =>
         prevEntries.map((e) => (e.id === id ? newEntry : e)).sort((a, b) => {
-            const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
+            const dateComparison = a.date.getTime() - b.date.getTime();
             if (dateComparison !== 0) return dateComparison;
             // @ts-ignore
             return a.time.localeCompare(b.time);
@@ -287,7 +278,7 @@ export default function Home() {
       return acc;
     }, {} as Record<string, AnalyzeTriggerFoodsInput[number]>);
 
-    return Object.values(grouped).sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    return Object.values(grouped).sort((a,b) => parseISO(a.date).getTime() - parseISO(b.date).getTime());
   }
 
 
@@ -362,5 +353,3 @@ export default function Home() {
     </div>
   );
 }
-
-    

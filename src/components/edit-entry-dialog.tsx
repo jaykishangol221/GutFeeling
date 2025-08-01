@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { foodIntakeSchema, bowelHabitsSchema, flatulenceSchema, editEntrySchema } from "@/lib/schemas";
 import type { Entry } from "@/lib/types";
 import { format } from "date-fns";
-import { formatInTimeZone } from 'date-fns-tz';
+import { formatInTimeZone, toDate } from 'date-fns-tz';
 import { CalendarIcon, PlusCircle, Trash2, Wind, ChevronsRight, Smile, AlertCircle, Utensils } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -174,7 +174,7 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
                       <Calendar
                         mode="single"
                         selected={field.value}
-                        onSelect={field.onChange}
+                        onSelect={(date) => field.onChange(date)}
                         disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
                         initialFocus
                       />
@@ -318,5 +318,3 @@ function FlatulenceFields({ form }: { form: any }) {
         </>
     )
 }
-
-    
