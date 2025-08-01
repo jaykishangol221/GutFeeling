@@ -1,11 +1,13 @@
 "use client";
 
-import { useForm, useFieldArray, Controller, useFormContext } from "react-hook-form";
+import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { foodIntakeSchema, bowelHabitsSchema, flatulenceSchema } from "@/lib/schemas";
 import type { FoodIntake, BowelHabits, Flatulence } from "@/lib/types";
 import { format } from "date-fns";
-import { CalendarIcon, PlusCircle, Trash2, Wind, ChevronsRight, Smile, AlertCircle, Utensils } from "lucide-react";
+import { CalendarIcon, PlusCircle, Trash2, Wind, ChevronsRight, Smile, AlertCircle, Utensils, Loader2 } from "lucide-react";
+import { useState, useCallback } from "react";
+import { useDebounce } from "use-debounce";
 
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,6 +21,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { suggestFood } from "@/ai/flows/suggest-food";
+
 
 const bristolScale = {
   1: "Type 1: Separate hard lumps, like nuts (hard to pass)",
@@ -53,15 +57,15 @@ export default function GutHealthForm({ onSubmit }: GutHealthFormProps) {
 
   const handleFoodSubmit = (data: FoodIntake) => {
     onSubmit(data);
-    foodForm.reset();
+    foodForm.reset({ type: 'food', date: new Date(), time: format(new Date(), 'HH:mm'), food_items: [{ name: "", quantity: "" }], associated_symptoms: "" });
   }
   const handleBowelSubmit = (data: BowelHabits) => {
     onSubmit(data);
-    bowelForm.reset();
+    bowelForm.reset({ type: 'bowel', date: new Date(), time: format(new Date(), 'HH:mm'), consistency: 4, urgency: false, completeness: false });
   }
   const handleFlatulenceSubmit = (data: Flatulence) => {
     onSubmit(data);
-    flatulenceForm.reset();
+    flatulenceForm.reset({ type: 'flatulence', date: new Date(), time: format(new Date(), 'HH:mm'), severity: "mild", associated_symptoms: "" });
   }
 
   return (
@@ -82,7 +86,7 @@ export default function GutHealthForm({ onSubmit }: GutHealthFormProps) {
             <Form {...foodForm}>
               <form onSubmit={foodForm.handleSubmit(handleFoodSubmit)} className="space-y-6 pt-4">
                 <SharedDateAndTimeFields control={foodForm.control} />
-                <FoodItemsArray control={foodForm.control} />
+                <FoodItemsArray control={foodForm.control} setValue={foodForm.setValue}/>
                 <FormField control={foodForm.control} name="associated_symptoms" render={({ field }) => (
                   <FormItem><FormLabel>Symptoms after Meal</FormLabel><FormControl><Textarea placeholder="e.g., bloating, gas (comma-separated)" {...field} /></FormControl><FormMessage /></FormItem>
                 )}/>
@@ -202,8 +206,80 @@ function SharedDateAndTimeFields({ control }: { control: any }) {
     )
 }
 
+function FoodItemInput({
+  field,
+  itemIndex,
+  setValue,
+}: {
+  field: any;
+  itemIndex: number;
+  setValue: any;
+}) {
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const [debouncedSearchTerm] = useDebounce(field.value, 300);
 
-function FoodItemsArray({ control }: { control: any }) {
+  const fetchSuggestions = useCallback(async (term: string) => {
+    if (term.length < 2) {
+      setSuggestions([]);
+      setPopoverOpen(false);
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const result = await suggestFood(term);
+      setSuggestions(result);
+      setPopoverOpen(result.length > 0);
+    } catch (error) {
+      console.error("Failed to fetch food suggestions:", error);
+      setSuggestions([]);
+      setPopoverOpen(false);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    fetchSuggestions(debouncedSearchTerm);
+  }, [debouncedSearchTerm, fetchSuggestions]);
+
+  const handleSuggestionClick = (suggestion: string) => {
+    setValue(`food_items.${itemIndex}.name`, suggestion, { shouldValidate: true });
+    setSuggestions([]);
+    setPopoverOpen(false);
+  };
+
+  return (
+    <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+      <PopoverTrigger asChild>
+        <div className="relative flex-1">
+          <FormControl>
+            <Input placeholder="Food name" {...field} />
+          </FormControl>
+          {isLoading && <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin" />}
+        </div>
+      </PopoverTrigger>
+      <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0">
+        <div className="flex flex-col">
+          {suggestions.map((suggestion) => (
+            <Button
+              key={suggestion}
+              variant="ghost"
+              className="justify-start"
+              onClick={() => handleSuggestionClick(suggestion)}
+            >
+              {suggestion}
+            </Button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+
+function FoodItemsArray({ control, setValue }: { control: any, setValue: any }) {
     const { fields, append, remove } = useFieldArray({
         control,
         name: "food_items",
@@ -215,7 +291,10 @@ function FoodItemsArray({ control }: { control: any }) {
             {fields.map((item, itemIndex) => (
                 <div key={item.id} className="flex items-center gap-2">
                     <FormField name={`food_items.${itemIndex}.name`} control={control} render={({ field }) => (
-                        <FormItem className="flex-1"><FormControl><Input placeholder="Food name" {...field}/></FormControl><FormMessage/></FormItem>
+                        <FormItem className="flex-1">
+                          <FoodItemInput field={field} itemIndex={itemIndex} setValue={setValue} />
+                          <FormMessage/>
+                        </FormItem>
                     )}/>
                     <FormField name={`food_items.${itemIndex}.quantity`} control={control} render={({ field }) => (
                         <FormItem className="flex-1"><FormControl><Input placeholder="Quantity" {...field}/></FormControl><FormMessage/></FormItem>
