@@ -1,11 +1,12 @@
 "use client";
 
+import * as React from 'react';
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { foodIntakeSchema, bowelHabitsSchema, flatulenceSchema } from "@/lib/schemas";
 import type { FoodIntake, BowelHabits, Flatulence } from "@/lib/types";
 import { format } from "date-fns";
-import { CalendarIcon, PlusCircle, Trash2, Wind, ChevronsRight, Smile, AlertCircle, Utensils } from "lucide-react";
+import { CalendarIcon, PlusCircle, Trash2, Wind, ChevronsRight, Smile, AlertCircle, Utensils, Camera } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,9 +34,10 @@ const bristolScale = {
 
 interface GutHealthFormProps {
   onSubmit: (data: FoodIntake | BowelHabits | Flatulence) => void;
+  isSubmitting?: boolean;
 }
 
-export default function GutHealthForm({ onSubmit }: GutHealthFormProps) {
+export default function GutHealthForm({ onSubmit, isSubmitting }: GutHealthFormProps) {
   
   const foodForm = useForm<FoodIntake>({
     resolver: zodResolver(foodIntakeSchema),
@@ -87,7 +89,22 @@ export default function GutHealthForm({ onSubmit }: GutHealthFormProps) {
                 <FormField control={foodForm.control} name="associated_symptoms" render={({ field }) => (
                   <FormItem><FormLabel>Symptoms after Meal</FormLabel><FormControl><Textarea placeholder="e.g., bloating, gas (comma-separated)" {...field} /></FormControl><FormMessage /></FormItem>
                 )}/>
-                <Button type="submit" className="w-full bg-accent hover:bg-accent/90">Add Food Entry</Button>
+                <FormField
+                  control={foodForm.control}
+                  name="photo"
+                  render={({ field: { onChange, value, ...rest } }) => (
+                    <FormItem>
+                      <FormLabel className="flex items-center gap-2"><Camera /> Meal Photo (Optional)</FormLabel>
+                      <FormControl>
+                        <Input type="file" accept="image/*" onChange={(e) => onChange(e.target.files)} {...rest} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button type="submit" disabled={isSubmitting} className="w-full bg-accent hover:bg-accent/90">
+                  {isSubmitting ? 'Adding...' : 'Add Food Entry'}
+                </Button>
               </form>
             </Form>
           </TabsContent>
@@ -114,7 +131,7 @@ export default function GutHealthForm({ onSubmit }: GutHealthFormProps) {
                     <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm flex-1"><div className="space-y-0.5"><FormLabel>Completeness <Smile className="inline h-4 w-4 ml-1"/></FormLabel></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl></FormItem>
                   )}/>
                 </div>
-                <Button type="submit" className="w-full bg-accent hover:bg-accent/90">Add Bowel Entry</Button>
+                <Button type="submit" disabled={isSubmitting} className="w-full bg-accent hover:bg-accent/90">Add Bowel Entry</Button>
               </form>
             </Form>
           </TabsContent>
@@ -144,7 +161,7 @@ export default function GutHealthForm({ onSubmit }: GutHealthFormProps) {
                       <FormMessage />
                     </FormItem>
                 )}/>
-                <Button type="submit" className="w-full bg-accent hover:bg-accent/90">Add Flatulence Entry</Button>
+                <Button type="submit" disabled={isSubmitting} className="w-full bg-accent hover:bg-accent/90">Add Flatulence Entry</Button>
               </form>
             </Form>
           </TabsContent>

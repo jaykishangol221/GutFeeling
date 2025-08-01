@@ -1,6 +1,6 @@
 "use client";
 
-import { NotebookText, Wind, ChevronsRight, Utensils, Clock } from "lucide-react";
+import { NotebookText, Wind, ChevronsRight, Utensils, Clock, Camera } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import type { Entry } from "@/lib/types";
 import {
@@ -11,6 +11,7 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import Image from "next/image";
 
 interface EntriesListProps {
   entries: Entry[];
@@ -33,10 +34,17 @@ const EntryDetails = ({ entry }: { entry: Entry }) => {
     switch (entry.type) {
         case 'food':
             return (
-                <div>
+                <div className="space-y-2">
                     <p>{entry.food_items.map(f => `${f.name} (${f.quantity})`).join(', ')}</p>
                     {entry.associated_symptoms && entry.associated_symptoms.length > 0 && (
                         <p>Symptoms: <span className="text-destructive/80">{entry.associated_symptoms}</span></p>
+                    )}
+                    {entry.photo_url && (
+                        <div className="mt-2">
+                            <a href={entry.photo_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-primary hover:underline">
+                                <Camera className="h-4 w-4" /> View Meal Photo
+                            </a>
+                        </div>
                     )}
                 </div>
             );

@@ -11,19 +11,45 @@ import EntriesList from "@/components/entries-list";
 import SymptomsChart from "@/components/symptoms-chart";
 import TriggerFoodAnalysis from "@/components/trigger-food-analysis";
 import type { AnalyzeTriggerFoodsInput } from "@/lib/types";
+import { supabase } from "@/lib/supabase";
 
 
 export default function Home() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [analysis, setAnalysis] = useState<AnalyzeTriggerFoodsOutput | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
-  const handleFormSubmit = (data: FoodIntake | BowelHabits | Flatulence) => {
-    const newEntry: Entry = {
-      ...data,
-      // The date is already a Date object from the form
-    };
+  const handleFormSubmit = async (data: FoodIntake | BowelHabits | Flatulence) => {
+    setIsSubmitting(true);
+    let newEntry: Entry = { ...data };
+
+    if (data.type === 'food' && data.photo && data.photo.length > 0) {
+        const file = data.photo[0];
+        const fileName = `${Date.now()}-${file.name}`;
+        const { data: uploadData, error } = await supabase.storage
+            .from('meal-photos')
+            .upload(fileName, file);
+
+        if (error) {
+            console.error('Error uploading image:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Image Upload Failed',
+                description: 'Could not upload your meal photo. Please try again.',
+            });
+            setIsSubmitting(false);
+            return;
+        }
+
+        const { data: { publicUrl } } = supabase.storage
+            .from('meal-photos')
+            .getPublicUrl(uploadData.path);
+        
+        newEntry = { ...newEntry, photo_url: publicUrl };
+    }
+
 
     setEntries(prevEntries => [...prevEntries, newEntry].sort((a, b) => {
         const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
@@ -36,6 +62,7 @@ export default function Home() {
       title: "Entry Added",
       description: `Your entry for ${format(data.date, "MMMM d, yyyy")} has been saved.`,
     });
+    setIsSubmitting(false);
   };
 
   const groupEntriesByDay = (entries: Entry[]): AnalyzeTriggerFoodsInput => {
@@ -120,7 +147,7 @@ export default function Home() {
       <main className="flex-grow container mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-1 flex flex-col gap-8">
-            <GutHealthForm onSubmit={handleFormSubmit} />
+            <GutHealthForm onSubmit={handleFormSubmit} isSubmitting={isSubmitting} />
           </div>
 
           <div className="lg:col-span-2 flex flex-col gap-8">

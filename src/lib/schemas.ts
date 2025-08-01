@@ -5,12 +5,25 @@ export const foodItemSchema = z.object({
   quantity: z.string().min(1, "Quantity is required."),
 });
 
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+
 export const foodIntakeSchema = z.object({
   type: z.literal('food'),
   date: z.date({ required_error: "Date of entry is required." }),
   time: z.string().min(1, "Time is required."),
   food_items: z.array(foodItemSchema).min(1, "At least one food item is required."),
   associated_symptoms: z.string().optional(),
+  photo: z
+    .any()
+    .refine((files) => files?.length <= 1, "Only one image is allowed.")
+    .refine((files) => !files || files?.[0]?.size <= MAX_FILE_SIZE, `Max file size is 5MB.`)
+    .refine(
+      (files) => !files || ACCEPTED_IMAGE_TYPES.includes(files?.[0]?.type),
+      ".jpg, .jpeg, .png and .webp files are accepted."
+    )
+    .optional(),
+  photo_url: z.string().optional(),
 });
 
 export const flatulenceSchema = z.object({
@@ -61,6 +74,7 @@ export const gutHealthDaySchema = z.object({
       associated_symptoms: z
         .array(z.string())
         .describe('List of associated symptoms (e.g., bloating, gas) after consuming the food'),
+      photo_url: z.string().optional().describe('URL of an associated photo of the meal'),
     })
   ),
 });
