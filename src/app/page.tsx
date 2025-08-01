@@ -3,22 +3,22 @@
 
 import { useEffect, useState } from "react";
 import { Leaf } from "lucide-react";
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 import { formatInTimeZone } from 'date-fns-tz';
 import { analyzeTriggerFoods, AnalyzeTriggerFoodsOutput } from "@/ai/flows/analyze-trigger-foods";
-import type { Entry, FoodIntake, BowelHabits, Flatulence } from "@/lib/types";
+import type { Entry, FoodIntake, BowelHabits, Flatulence, AnalyzeTriggerFoodsInput } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import GutHealthForm from "@/components/gut-health-form";
 import EntriesList from "@/components/entries-list";
 import SymptomsChart from "@/components/symptoms-chart";
 import TriggerFoodAnalysis from "@/components/trigger-food-analysis";
-import type { AnalyzeTriggerFoodsInput } from "@/lib/types";
 import { supabase } from "@/lib/supabase";
 
 const parseDateFromDB = (dateStr: string): Date => {
-  // Supabase stores 'YYYY-MM-DD'. Appending 'T12:00:00Z' ensures it's parsed as noon UTC,
-  // which prevents local timezone offsets from accidentally shifting the date to the previous day.
-  return new Date(`${dateStr}T12:00:00Z`);
+  const [year, month, day] = dateStr.split('-').map(Number);
+  // Create a Date object in UTC to avoid timezone shifts.
+  // The month is 0-indexed in JavaScript's Date, so we subtract 1.
+  return new Date(Date.UTC(year, month - 1, day));
 }
 
 
@@ -62,6 +62,7 @@ export default function Home() {
   const handleFormSubmit = async (data: FoodIntake | BowelHabits | Flatulence) => {
     setIsSubmitting(true);
     
+    // Always format the date in UTC to prevent timezone issues.
     const dateFormatted = formatInTimeZone(data.date, 'UTC', 'yyyy-MM-dd');
     
     let newEntry: Omit<Entry, 'id'> = { 
@@ -92,6 +93,7 @@ export default function Home() {
             .from('meal-photos')
             .getPublicUrl(uploadData.path);
         
+        // @ts-ignore
         newEntry = { ...newEntry, photo_url: publicUrl };
     }
     
@@ -133,31 +135,35 @@ export default function Home() {
   };
 
   const handleUpdateEntry = async (updatedEntry: Entry) => {
-    const { id, type } = updatedEntry;
+    const { id } = updatedEntry;
 
-    // Create a mutable copy of the updated entry to prepare for Supabase
+    // Create a mutable copy to prepare for Supabase.
+    // This starts with all fields and we remove/modify as needed.
     const updateData: { [key: string]: any } = { ...updatedEntry };
 
-    // Format the date consistently for the database
+    // Format the date consistently for the database, ensuring UTC.
     updateData.date = formatInTimeZone(updatedEntry.date, 'UTC', 'yyyy-MM-dd');
 
-    // Clean up the object: remove fields that don't exist in the DB table
+    // Clean up the object for Supabase: remove fields that don't exist in the DB table
+    // or are not meant to be updated.
     delete updateData.id; 
+    delete updateData.type; // Should not change the type of an existing entry.
     // @ts-ignore
-    delete updateData.photo; // Photo is not a column in the 'entries' table
+    delete updateData.photo; // 'photo' is for file upload, not a DB column.
 
-    // Set irrelevant fields to null based on the entry type to maintain data integrity
-    if (type === 'food') {
+    // To maintain data integrity, set fields that are not relevant for this entry type to null.
+    // This prevents leaving stale data from a previous state.
+    if (updatedEntry.type === 'food') {
         updateData.consistency = null;
         updateData.urgency = null;
         updateData.completeness = null;
         updateData.severity = null;
-    } else if (type === 'bowel') {
+    } else if (updatedEntry.type === 'bowel') {
         updateData.food_items = null;
         updateData.associated_symptoms = null;
         updateData.photo_url = null;
         updateData.severity = null;
-    } else if (type === 'flatulence') {
+    } else if (updatedEntry.type === 'flatulence') {
         updateData.food_items = null;
         updateData.photo_url = null;
         updateData.consistency = null;
@@ -198,6 +204,7 @@ export default function Home() {
       });
     }
   };
+
 
   const handleDeleteEntry = async (entryId: number) => {
     const { error } = await supabase
@@ -262,7 +269,7 @@ export default function Home() {
       return acc;
     }, {} as Record<string, AnalyzeTriggerFoodsInput[number]>);
 
-    return Object.values(grouped).sort((a,b) => parseISO(a.date).getTime() - parseISO(b.date).getTime());
+    return Object.values(grouped).sort((a,b) => parseDateFromDB(a.date).getTime() - parseDateFromDB(b.date).getTime());
   }
 
 

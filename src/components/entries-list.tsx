@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import { NotebookText, Wind, ChevronsRight, Utensils, Clock, Camera, Trash2, Pencil } from "lucide-react";
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import type { Entry } from "@/lib/types";
 import {
@@ -57,7 +57,7 @@ const EntryDetails = ({ entry }: { entry: Entry }) => {
                 <div className="space-y-2">
                     <div>{entry.food_items.map(f => `${f.name} (${f.quantity})`).join(', ')}</div>
                     {entry.associated_symptoms && entry.associated_symptoms.length > 0 && (
-                        <div>Symptoms: <span className="text-destructive/80">{entry.associated_symptoms}</span></div>
+                        <div>Symptoms: <span className="text-destructive/80">{Array.isArray(entry.associated_symptoms) ? entry.associated_symptoms.join(', ') : entry.associated_symptoms}</span></div>
                     )}
                     {entry.photo_url && (
                         <div className="mt-2">
@@ -81,7 +81,7 @@ const EntryDetails = ({ entry }: { entry: Entry }) => {
                         Severity: <Badge variant="secondary">{entry.severity}</Badge>
                     </div>
                     {entry.associated_symptoms && entry.associated_symptoms.length > 0 && (
-                        <div>Symptoms: <span className="text-destructive/80">{entry.associated_symptoms}</span></div>
+                         <div>Symptoms: <span className="text-destructive/80">{Array.isArray(entry.associated_symptoms) ? entry.associated_symptoms.join(', ') : entry.associated_symptoms}</span></div>
                     )}
                 </div>
             );
@@ -123,6 +123,7 @@ export default function EntriesList({ entries, isLoading, onUpdateEntry, onDelet
   });
 
   const groupedEntries: Record<string, Entry[]> = sortedEntries.reduce((acc, entry) => {
+    // Group by formatting the date in UTC to avoid timezone-related grouping errors.
     const date = formatInTimeZone(entry.date, 'UTC', 'yyyy-MM-dd');
     if (!acc[date]) {
       acc[date] = [];
@@ -148,7 +149,7 @@ export default function EntriesList({ entries, isLoading, onUpdateEntry, onDelet
           <div className="space-y-6">
             {Object.entries(groupedEntries).map(([date, entriesOnDate]) => (
                 <div key={date}>
-                    <h3 className="text-lg font-semibold mb-2 sticky top-0 bg-card/90 py-2 backdrop-blur-sm">{format(parseISO(date), "MMMM d, yyyy", { timeZone: 'UTC' })}</h3>
+                    <h3 className="text-lg font-semibold mb-2 sticky top-0 bg-card/90 py-2 backdrop-blur-sm">{format(new Date(date), "MMMM d, yyyy", { timeZone: 'UTC' })}</h3>
                     <ul className="space-y-3 border-l-2 border-border ml-2 pl-4">
                         {entriesOnDate.map((entry) => (
                            <li key={entry.id} className="group flex gap-4">
@@ -214,3 +215,5 @@ export default function EntriesList({ entries, isLoading, onUpdateEntry, onDelet
     </Card>
   );
 }
+
+    

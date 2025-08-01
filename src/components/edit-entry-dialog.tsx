@@ -52,24 +52,27 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
     
     const form = useForm<Entry>({
         resolver: zodResolver(getSchema(entry.type)),
-        defaultValues: { type: entry.type } 
+        // It's important to NOT set defaultValues here,
+        // as we will reset the form inside useEffect when the entry prop changes.
     });
 
+    // This useEffect is crucial. It listens for changes to the specific `entry` being edited.
+    // When a new entry is selected, it completely resets the form with the new entry's data,
+    // ensuring no state from a previous edit "leaks" into the current one.
     React.useEffect(() => {
         if (isOpen && entry) {
-            const defaultValues = {
+            form.reset({
                 ...entry,
-                date: entry.date, 
+                date: entry.date, // This is now a correct Date object from page.tsx
                 time: 'time' in entry ? entry.time : '00:00',
-            };
-            form.reset(defaultValues);
+            });
         }
     }, [entry, isOpen, form]);
     
     const onSubmit = (data: Entry) => {
         const finalData = {
-            ...entry,
-            ...data,
+            ...entry, // This includes the original id and type
+            ...data,  // This includes the form's edited values
         };
         onSave(finalData);
         onClose();
@@ -110,22 +113,22 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
     
     const timeValue = watch('time'); 
     
-    const parseTime = (time: string | undefined) => {
-        if (!time || !time.includes(':')) return { hour: 12, minute: 0, period: 'pm' as 'am' | 'pm'};
-        const [h, m] = time.split(':').map(Number);
-        const period = h >= 12 ? 'pm' : 'am';
-        let hour = h % 12;
-        if (hour === 0) hour = 12;
-        return { hour, minute: m, period: period as 'am' | 'pm' };
-    }
-
-    const { hour, minute, period } = parseTime(timeValue);
+    // This local state is now correctly re-calculated every time the component re-renders
+    // with a new `timeValue` from the form's state.
+    const { hour, minute, period } = React.useMemo(() => {
+        if (!timeValue || !timeValue.includes(':')) return { hour: 12, minute: 0, period: 'pm' as 'am' | 'pm'};
+        const [h, m] = timeValue.split(':').map(Number);
+        const currentPeriod = h >= 12 ? 'pm' : 'am';
+        let currentHour = h % 12;
+        if (currentHour === 0) currentHour = 12; // 0h or 12h should be 12 for the dropdown
+        return { hour: currentHour, minute: m, period: currentPeriod as 'am' | 'pm' };
+    }, [timeValue]);
 
     const handleTimeChange = (newHour: number, newMinute: number, newPeriod: 'am' | 'pm') => {
         let militaryHour = newHour;
         if (newPeriod === 'pm' && newHour < 12) {
             militaryHour += 12;
-        } else if (newPeriod === 'am' && newHour === 12) {
+        } else if (newPeriod === 'am' && newHour === 12) { // 12 AM is 00 hours
             militaryHour = 0;
         }
         setValue('time', `${String(militaryHour).padStart(2, '0')}:${String(newMinute).padStart(2, '0')}`, { shouldValidate: true, shouldDirty: true });
@@ -302,3 +305,5 @@ function FlatulenceFields({ form }: { form: any }) {
         </>
     )
 }
+
+    
