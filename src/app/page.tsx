@@ -135,19 +135,18 @@ export default function Home() {
   const handleUpdateEntry = async (updatedEntry: Entry) => {
     const { id, type } = updatedEntry;
 
-    // Create a mutable copy of the updated entry
+    // Create a mutable copy of the updated entry to prepare for Supabase
     const updateData: { [key: string]: any } = { ...updatedEntry };
 
-    // Format the date consistently
+    // Format the date consistently for the database
     updateData.date = formatInTimeZone(updatedEntry.date, 'UTC', 'yyyy-MM-dd');
 
-    // Remove fields that should not be sent in the update payload
+    // Clean up the object: remove fields that don't exist in the DB table
     delete updateData.id; 
-    delete updateData.type;
     // @ts-ignore
-    delete updateData.photo;
+    delete updateData.photo; // Photo is not a column in the 'entries' table
 
-    // Set irrelevant fields to null based on the entry type
+    // Set irrelevant fields to null based on the entry type to maintain data integrity
     if (type === 'food') {
         updateData.consistency = null;
         updateData.urgency = null;

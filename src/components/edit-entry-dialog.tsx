@@ -57,11 +57,12 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
 
     React.useEffect(() => {
         if (isOpen && entry) {
-            form.reset({
+            const defaultValues = {
                 ...entry,
-                date: entry.date, // This is now a Date object
+                date: entry.date, 
                 time: 'time' in entry ? entry.time : '00:00',
-            });
+            };
+            form.reset(defaultValues);
         }
     }, [entry, isOpen, form]);
     
