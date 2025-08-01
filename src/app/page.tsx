@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Leaf, Bot, Activity, NotebookText } from "lucide-react";
+import { Leaf } from "lucide-react";
 import { format } from "date-fns";
-import { analyzeTriggerFoods } from "@/ai/flows/analyze-trigger-foods";
-import type { GutHealthEntry, GutHealthFormValues } from "@/lib/types";
+import { analyzeTriggerFoods, AnalyzeTriggerFoodsInput } from "@/ai/flows/analyze-trigger-foods";
+import type { Entry, FoodIntake, BowelHabits, Flatulence } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import GutHealthForm from "@/components/gut-health-form";
 import EntriesList from "@/components/entries-list";
@@ -12,65 +12,67 @@ import SymptomsChart from "@/components/symptoms-chart";
 import TriggerFoodAnalysis from "@/components/trigger-food-analysis";
 import type { AnalyzeTriggerFoodsOutput } from "@/ai/flows/analyze-trigger-foods";
 
-const initialEntries: GutHealthEntry[] = [
-  {
-    date: '2024-07-20',
-    flatulence: { frequency: 5, severity: 'moderate', associated_symptoms: ['bloating'] },
-    bowel_habits: { frequency: 1, consistency: 4, urgency: false, completeness: true },
-    food_intake: [
-      { time: '09:00', food_items: [{ name: 'Oatmeal', quantity: '1 bowl' }, { name: 'Coffee', quantity: '1 cup' }], associated_symptoms: [] },
-      { time: '13:00', food_items: [{ name: 'Chicken Salad Sandwich', quantity: '1' }], associated_symptoms: ['gas'] },
-      { time: '19:00', food_items: [{ name: 'Pasta with Tomato Sauce', quantity: '1 plate' }], associated_symptoms: ['bloating'] }
-    ]
-  },
-  {
-    date: '2024-07-21',
-    flatulence: { frequency: 8, severity: 'severe', associated_symptoms: ['bloating', 'pain'] },
-    bowel_habits: { frequency: 3, consistency: 6, urgency: true, completeness: false },
-    food_intake: [
-      { time: '08:30', food_items: [{ name: 'Scrambled Eggs', quantity: '2' }, { name: 'Toast with butter', quantity: '2 slices' }], associated_symptoms: [] },
-      { time: '12:30', food_items: [{ name: 'Spicy Lentil Soup', quantity: '1 bowl' }], associated_symptoms: ['gas', 'cramps'] },
-      { time: '18:00', food_items: [{ name: 'Cheese Pizza', quantity: '2 slices' }], associated_symptoms: ['severe bloating'] }
-    ]
-  },
-    {
-    date: '2024-07-22',
-    flatulence: { frequency: 2, severity: 'mild', associated_symptoms: [] },
-    bowel_habits: { frequency: 1, consistency: 4, urgency: false, completeness: true },
-    food_intake: [
-      { time: '09:00', food_items: [{ name: 'Greek Yogurt with berries', quantity: '1 cup' }], associated_symptoms: [] },
-      { time: '13:00', food_items: [{ name: 'Grilled Salmon with quinoa', quantity: '1 portion' }], associated_symptoms: [] },
-      { time: '19:30', food_items: [{ name: 'Steamed vegetables and Tofu', quantity: '1 plate' }], associated_symptoms: [] }
-    ]
-  },
-];
-
 export default function Home() {
-  const [entries, setEntries] = useState<GutHealthEntry[]>(initialEntries);
+  const [entries, setEntries] = useState<Entry[]>([]);
   const [analysis, setAnalysis] = useState<AnalyzeTriggerFoodsOutput | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const { toast } = useToast();
 
-  const handleFormSubmit = (data: GutHealthFormValues) => {
-    const newEntry: GutHealthEntry = {
+  const handleFormSubmit = (data: FoodIntake | BowelHabits | Flatulence) => {
+    const newEntry: Entry = {
       ...data,
-      date: format(data.date, "yyyy-MM-dd"),
-      flatulence: {
-        ...data.flatulence,
-        associated_symptoms: data.flatulence.associated_symptoms?.split(",").map(s => s.trim()).filter(Boolean) ?? [],
-      },
-      food_intake: data.food_intake.map(meal => ({
-        ...meal,
-        associated_symptoms: meal.associated_symptoms?.split(",").map(s => s.trim()).filter(Boolean) ?? [],
-      })),
+      // The date is already a Date object from the form
     };
-    
-    setEntries(prevEntries => [...prevEntries, newEntry].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()));
+
+    setEntries(prevEntries => [...prevEntries, newEntry].sort((a, b) => {
+        const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
+        if (dateComparison !== 0) return dateComparison;
+        // @ts-ignore
+        return a.time.localeCompare(b.time);
+    }));
+
     toast({
       title: "Entry Added",
-      description: `Your gut health entry for ${format(data.date, "MMMM d, yyyy")} has been saved.`,
+      description: `Your entry for ${format(data.date, "MMMM d, yyyy")} has been saved.`,
     });
   };
+
+  const groupEntriesByDay = (entries: Entry[]): AnalyzeTriggerFoodsInput => {
+    const grouped = entries.reduce((acc, entry) => {
+      const dateStr = format(entry.date, 'yyyy-MM-dd');
+      if (!acc[dateStr]) {
+        acc[dateStr] = {
+          date: dateStr,
+          food_intake: [],
+          bowel_habits: [],
+          flatulence: [],
+        };
+      }
+
+      const formattedEntry = {
+        ...entry,
+        associated_symptoms: 'associated_symptoms' in entry
+          ? entry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? []
+          : [],
+      };
+
+      if (entry.type === 'food') {
+        // @ts-ignore
+        acc[dateStr].food_intake.push(formattedEntry);
+      } else if (entry.type === 'bowel') {
+        // @ts-ignore
+        acc[dateStr].bowel_habits.push(formattedEntry);
+      } else if (entry.type === 'flatulence') {
+        // @ts-ignore
+        acc[dateStr].flatulence.push(formattedEntry);
+      }
+
+      return acc;
+    }, {} as Record<string, AnalyzeTriggerFoodsInput[number]>);
+
+    return Object.values(grouped).sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  }
+
 
   const handleAnalyze = async () => {
     if (entries.length < 2) {
@@ -84,7 +86,8 @@ export default function Home() {
     setIsAnalyzing(true);
     setAnalysis(null);
     try {
-      const result = await analyzeTriggerFoods(entries);
+      const preparedData = groupEntriesByDay(entries);
+      const result = await analyzeTriggerFoods(preparedData);
       setAnalysis(result);
     } catch (error) {
       console.error("Failed to analyze trigger foods:", error);

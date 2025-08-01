@@ -1,5 +1,15 @@
-import type { AnalyzeTriggerFoodsInput } from '@/ai/flows/analyze-trigger-foods';
-import type { GutHealthFormValues as FormValues } from './schemas';
+import type { z } from 'zod';
+import type {
+  foodIntakeSchema,
+  bowelHabitsSchema,
+  flatulenceSchema,
+  entrySchema,
+  analyzeTriggerFoodsInputSchema,
+} from './schemas';
 
-export type GutHealthEntry = AnalyzeTriggerFoodsInput[number];
-export type GutHealthFormValues = FormValues;
+export type FoodIntake = z.infer<typeof foodIntakeSchema>;
+export type BowelHabits = z.infer<typeof bowelHabitsSchema>;
+export type Flatulence = z.infer<typeof flatulenceSchema>;
+export type Entry = z.infer<typeof entrySchema>;
+
+export type AnalyzeTriggerFoodsInput = z.infer<typeof analyzeTriggerFoodsInputSchema>;

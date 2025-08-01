@@ -2,7 +2,7 @@
 "use client";
 
 import { Activity } from "lucide-react";
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 import {
   Bar,
   BarChart,
@@ -11,7 +11,7 @@ import {
   YAxis,
   Legend,
 } from "recharts";
-import type { GutHealthEntry } from "@/lib/types";
+import type { Entry } from "@/lib/types";
 
 import {
   Card,
@@ -28,12 +28,12 @@ import {
 } from "@/components/ui/chart";
 
 interface SymptomsChartProps {
-  entries: GutHealthEntry[];
+  entries: Entry[];
 }
 
 const chartConfig = {
     flatulence: {
-      label: "Flatulence",
+      label: "Flatulence Events",
       color: "hsl(var(--chart-1))",
     },
     bowelHabits: {
@@ -43,12 +43,21 @@ const chartConfig = {
 } satisfies ChartConfig
 
 export default function SymptomsChart({ entries }: SymptomsChartProps) {
-  const chartData = entries
-    .map((entry) => ({
-      date: format(parseISO(entry.date), "MMM d"),
-      flatulence: entry.flatulence.frequency,
-      bowelHabits: entry.bowel_habits.frequency,
-    }))
+  
+  const dataByDate = entries.reduce((acc, entry) => {
+    const date = format(new Date(entry.date), "MMM d");
+    if (!acc[date]) {
+        acc[date] = { date, flatulence: 0, bowelHabits: 0 };
+    }
+    if (entry.type === 'flatulence') {
+        acc[date].flatulence += 1;
+    } else if (entry.type === 'bowel') {
+        acc[date].bowelHabits += 1;
+    }
+    return acc;
+  }, {} as Record<string, {date: string, flatulence: number, bowelHabits: number}>);
+
+  const chartData = Object.values(dataByDate)
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
   return (
@@ -87,7 +96,7 @@ export default function SymptomsChart({ entries }: SymptomsChartProps) {
                   content={<ChartTooltipContent indicator="dot" />}
                 />
                 <Legend />
-                <Bar dataKey="flatulence" name="Flatulence" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="flatulence" name="Flatulence Events" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="bowelHabits" name="Bowel Movements" fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ChartContainer>
