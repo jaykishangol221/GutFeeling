@@ -121,7 +121,6 @@ export default function Home() {
   };
 
   const handleUpdateEntry = async (updatedEntry: Entry) => {
-    // @ts-ignore
     const { id, ...updateData } = updatedEntry;
 
     // Handle photo changes if necessary (this example doesn't, but could be extended)
