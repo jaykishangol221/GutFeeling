@@ -7,8 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { foodIntakeSchema, bowelHabitsSchema, flatulenceSchema, editEntrySchema } from "@/lib/schemas";
 import type { Entry } from "@/lib/types";
 import { format } from "date-fns";
-import { formatInTimeZone, toDate } from 'date-fns-tz';
-import { CalendarIcon, PlusCircle, Trash2, Wind, ChevronsRight, Smile, AlertCircle, Utensils } from "lucide-react";
+import { CalendarIcon, PlusCircle, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -32,25 +31,6 @@ const bristolScale = {
   5: "Type 5: Soft blobs with clear-cut edges (passed easily)",
   6: "Type 6: Fluffy pieces with ragged edges, a mushy stool",
   7: "Type 7: Watery, no solid pieces, entirely liquid",
-};
-
-const parseTimeFromDB = (time: string | undefined) => {
-    if (!time || !time.includes(':')) return { hour: 12, minute: 0, period: 'pm' as 'am' | 'pm'};
-    const [h, m] = time.split(':').map(Number);
-    const period = h >= 12 ? 'pm' : 'am';
-    let hour = h % 12;
-    if (hour === 0) hour = 12;
-    return { hour, minute: m, period: period as 'am' | 'pm' };
-}
-
-const formatTimeForDB = (hour: number, minute: number, period: 'am' | 'pm') => {
-    let militaryHour = hour;
-    if (period === 'pm' && hour < 12) {
-        militaryHour += 12;
-    } else if (period === 'am' && hour === 12) {
-        militaryHour = 0;
-    }
-    return `${String(militaryHour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 };
 
 interface EditEntryDialogProps {
@@ -79,7 +59,7 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
         if (isOpen && entry) {
             form.reset({
                 ...entry,
-                date: entry.date,
+                date: entry.date, // This is now a Date object
                 time: 'time' in entry ? entry.time : '00:00',
             });
         }
@@ -128,24 +108,27 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
     const { control, watch, setValue } = form;
     
     const timeValue = watch('time'); 
-    const dateValue = watch('date');
+    
+    const parseTime = (time: string | undefined) => {
+        if (!time || !time.includes(':')) return { hour: 12, minute: 0, period: 'pm' as 'am' | 'pm'};
+        const [h, m] = time.split(':').map(Number);
+        const period = h >= 12 ? 'pm' : 'am';
+        let hour = h % 12;
+        if (hour === 0) hour = 12;
+        return { hour, minute: m, period: period as 'am' | 'pm' };
+    }
 
-    const { hour: initialHour, minute: initialMinute, period: initialPeriod } = React.useMemo(() => parseTimeFromDB(timeValue), [timeValue]);
+    const { hour, minute, period } = parseTime(timeValue);
 
-    const [hour, setHour] = React.useState(initialHour);
-    const [minute, setMinute] = React.useState(initialMinute);
-    const [period, setPeriod] = React.useState<'am' | 'pm'>(initialPeriod);
-
-    React.useEffect(() => {
-        const { hour, minute, period } = parseTimeFromDB(timeValue);
-        setHour(hour);
-        setMinute(minute);
-        setPeriod(period);
-    }, [timeValue]);
-
-    React.useEffect(() => {
-        setValue('time', formatTimeForDB(hour, minute, period), { shouldValidate: true, shouldDirty: true });
-    }, [hour, minute, period, setValue]);
+    const handleTimeChange = (newHour: number, newMinute: number, newPeriod: 'am' | 'pm') => {
+        let militaryHour = newHour;
+        if (newPeriod === 'pm' && newHour < 12) {
+            militaryHour += 12;
+        } else if (newPeriod === 'am' && newHour === 12) {
+            militaryHour = 0;
+        }
+        setValue('time', `${String(militaryHour).padStart(2, '0')}:${String(newMinute).padStart(2, '0')}`, { shouldValidate: true, shouldDirty: true });
+    };
 
     return (
         <div className="flex gap-4 items-end">
@@ -165,7 +148,7 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
                             !field.value && "text-muted-foreground"
                           )}
                         >
-                          {field.value ? format(field.value, "PPP", { timeZone: 'UTC' }) : <span>Pick a date</span>}
+                          {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
                           <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                         </Button>
                       </FormControl>
@@ -187,19 +170,19 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
             <div className="flex-1">
                 <FormLabel>Time</FormLabel>
                 <div className="flex gap-1">
-                    <Select value={String(hour)} onValueChange={(val) => setHour(parseInt(val))}>
+                    <Select value={String(hour)} onValueChange={(val) => handleTimeChange(parseInt(val), minute, period)}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                             {[...Array(12).keys()].map(i => <SelectItem key={i+1} value={String(i+1)}>{i+1}</SelectItem>)}
                         </SelectContent>
                     </Select>
-                     <Select value={String(minute).padStart(2, '0')} onValueChange={(val) => setMinute(parseInt(val))}>
+                     <Select value={String(minute).padStart(2, '0')} onValueChange={(val) => handleTimeChange(hour, parseInt(val), period)}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                              {[...Array(12).keys()].map(i => <SelectItem key={i*5} value={String(i*5).padStart(2,'0')}>{String(i*5).padStart(2, '0')}</SelectItem>)}
                         </SelectContent>
                     </Select>
-                    <ToggleGroup type="single" value={period} onValueChange={(val: 'am' | 'pm') => val && setPeriod(val)} className="gap-1">
+                    <ToggleGroup type="single" value={period} onValueChange={(val: 'am' | 'pm') => val && handleTimeChange(hour, minute, val)} className="gap-1">
                         <ToggleGroupItem value="am" className="p-2">AM</ToggleGroupItem>
                         <ToggleGroupItem value="pm" className="p-2">PM</ToggleGroupItem>
                     </ToggleGroup>
@@ -281,10 +264,10 @@ function BowelFields({ form }: { form: any }) {
             )}/>
             <div className="flex gap-4">
               <FormField control={control} name="urgency" render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm flex-1"><div className="space-y-0.5"><FormLabel>Urgency <AlertCircle className="inline h-4 w-4 ml-1"/></FormLabel></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl></FormItem>
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm flex-1"><div className="space-y-0.5"><FormLabel>Urgency</FormLabel></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl></FormItem>
               )}/>
               <FormField control={control} name="completeness" render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm flex-1"><div className="space-y-0.5"><FormLabel>Completeness <Smile className="inline h-4 w-4 ml-1"/></FormLabel></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl></FormItem>
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm flex-1"><div className="space-y-0.5"><FormLabel>Completeness</FormLabel></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl></FormItem>
               )}/>
             </div>
         </>

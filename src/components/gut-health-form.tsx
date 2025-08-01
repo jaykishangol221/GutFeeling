@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from 'react';
-import { useForm, useFieldArray, Controller } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { foodIntakeSchema, bowelHabitsSchema, flatulenceSchema } from "@/lib/schemas";
 import type { FoodIntake, BowelHabits, Flatulence } from "@/lib/types";
@@ -59,57 +59,57 @@ const formatTimeForDB = (hour: number, minute: number, period: 'am' | 'pm') => {
 };
 
 export default function GutHealthForm({ onSubmit, isSubmitting }: GutHealthFormProps) {
-  const [isClient, setIsClient] = React.useState(false);
+  const [initialDate, setInitialDate] = React.useState<Date | undefined>(undefined);
+  const [initialTime, setInitialTime] = React.useState('');
 
   React.useEffect(() => {
-    setIsClient(true);
+    // This runs only on the client, after hydration
+    const now = new Date();
+    const { hour, minute, period } = getCurrentTimeParts();
+    const formattedTime = formatTimeForDB(hour, minute, period);
+    setInitialDate(now);
+    setInitialTime(formattedTime);
   }, []);
-
-  const { hour, minute, period } = isClient ? getCurrentTimeParts() : { hour: 12, minute: 0, period: 'pm' as 'am'|'pm' };
 
   const foodForm = useForm<FoodIntake>({
     resolver: zodResolver(foodIntakeSchema),
-    defaultValues: { type: 'food', date: undefined, time: formatTimeForDB(hour, minute, period), food_items: [{ name: "", quantity: "" }], associated_symptoms: "" },
+    defaultValues: { type: 'food', food_items: [{ name: "", quantity: "" }], associated_symptoms: "" },
   });
 
   const bowelForm = useForm<BowelHabits>({
     resolver: zodResolver(bowelHabitsSchema),
-    defaultValues: { type: 'bowel', date: undefined, time: formatTimeForDB(hour, minute, period), consistency: 4, urgency: false, completeness: false },
+    defaultValues: { type: 'bowel', consistency: 4, urgency: false, completeness: false },
   });
   
   const flatulenceForm = useForm<Flatulence>({
     resolver: zodResolver(flatulenceSchema),
-    defaultValues: { type: 'flatulence', date: undefined, time: formatTimeForDB(hour, minute, period), severity: "mild", associated_symptoms: "" },
+    defaultValues: { type: 'flatulence', severity: "mild", associated_symptoms: "" },
   });
-
+  
+  // Reset forms once the initial date/time is available from the client-side effect
   React.useEffect(() => {
-    if (isClient) {
-      const now = new Date();
-      const { hour, minute, period } = getCurrentTimeParts();
-      const formattedTime = formatTimeForDB(hour, minute, period);
-      foodForm.reset({ type: 'food', date: now, time: formattedTime, food_items: [{ name: "", quantity: "" }], associated_symptoms: "" });
-      bowelForm.reset({ type: 'bowel', date: now, time: formattedTime, consistency: 4, urgency: false, completeness: false });
-      flatulenceForm.reset({ type: 'flatulence', date: now, time: formattedTime, severity: "mild", associated_symptoms: "" });
-    }
-  }, [isClient, foodForm, bowelForm, flatulenceForm]);
+      if (initialDate && initialTime) {
+          foodForm.reset({ type: 'food', date: initialDate, time: initialTime, food_items: [{ name: "", quantity: "" }], associated_symptoms: "" });
+          bowelForm.reset({ type: 'bowel', date: initialDate, time: initialTime, consistency: 4, urgency: false, completeness: false });
+          flatulenceForm.reset({ type: 'flatulence', date: initialDate, time: initialTime, severity: "mild", associated_symptoms: "" });
+      }
+  }, [initialDate, initialTime, foodForm, bowelForm, flatulenceForm]);
+
 
   const handleFoodSubmit = (data: FoodIntake) => {
     onSubmit(data);
-    const { hour, minute, period } = getCurrentTimeParts();
-    foodForm.reset({ type: 'food', date: new Date(), time: formatTimeForDB(hour, minute, period), food_items: [{ name: "", quantity: "" }], associated_symptoms: "" });
+    foodForm.reset({ type: 'food', date: initialDate, time: initialTime, food_items: [{ name: "", quantity: "" }], associated_symptoms: "" });
   }
   const handleBowelSubmit = (data: BowelHabits) => {
     onSubmit(data);
-    const { hour, minute, period } = getCurrentTimeParts();
-    bowelForm.reset({ type: 'bowel', date: new Date(), time: formatTimeForDB(hour, minute, period), consistency: 4, urgency: false, completeness: false });
+    bowelForm.reset({ type: 'bowel', date: initialDate, time: initialTime, consistency: 4, urgency: false, completeness: false });
   }
   const handleFlatulenceSubmit = (data: Flatulence) => {
     onSubmit(data);
-    const { hour, minute, period } = getCurrentTimeParts();
-    flatulenceForm.reset({ type: 'flatulence', date: new Date(), time: formatTimeForDB(hour, minute, period), severity: "mild", associated_symptoms: "" });
+    flatulenceForm.reset({ type: 'flatulence', date: initialDate, time: initialTime, severity: "mild", associated_symptoms: "" });
   }
 
-  if (!isClient) {
+  if (!initialDate) {
     return (
       <Card className="w-full">
         <CardHeader>
@@ -240,13 +240,23 @@ export default function GutHealthForm({ onSubmit, isSubmitting }: GutHealthFormP
 
 function SharedDateAndTimeFields({ form }: { form: any }) {
     const { control, watch, setValue } = form;
-    const [hour, setHour] = React.useState(getCurrentTimeParts().hour);
-    const [minute, setMinute] = React.useState(getCurrentTimeParts().minute);
-    const [period, setPeriod] = React.useState<'am' | 'pm'>(getCurrentTimeParts().period);
+    const timeValue = watch('time');
 
-    React.useEffect(() => {
-        setValue('time', formatTimeForDB(hour, minute, period));
-    }, [hour, minute, period, setValue]);
+    const parseTime = (time: string | undefined) => {
+        if (!time || !time.includes(':')) return { hour: 12, minute: 0, period: 'pm' as 'am' | 'pm'};
+        const [h, m] = time.split(':').map(Number);
+        const period = h >= 12 ? 'pm' : 'am';
+        let hour = h % 12;
+        if (hour === 0) hour = 12;
+        return { hour, minute: m, period: period as 'am' | 'pm' };
+    }
+
+    const { hour, minute, period } = parseTime(timeValue);
+    
+    const handleTimeChange = (newHour: number, newMinute: number, newPeriod: 'am' | 'pm') => {
+        setValue('time', formatTimeForDB(newHour, newMinute, newPeriod), { shouldValidate: true, shouldDirty: true });
+    };
+
 
     return (
         <div className="flex gap-4 items-end">
@@ -288,19 +298,19 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
             <div className="flex-1">
                 <FormLabel>Time</FormLabel>
                 <div className="flex gap-1">
-                    <Select value={String(hour)} onValueChange={(val) => setHour(parseInt(val))}>
+                    <Select value={String(hour)} onValueChange={(val) => handleTimeChange(parseInt(val), minute, period)}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                             {[...Array(12).keys()].map(i => <SelectItem key={i+1} value={String(i+1)}>{i+1}</SelectItem>)}
                         </SelectContent>
                     </Select>
-                     <Select value={String(minute).padStart(2, '0')} onValueChange={(val) => setMinute(parseInt(val))}>
+                     <Select value={String(minute).padStart(2, '0')} onValueChange={(val) => handleTimeChange(hour, parseInt(val), period)}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                              {[...Array(12).keys()].map(i => <SelectItem key={i*5} value={String(i*5).padStart(2,'0')}>{String(i*5).padStart(2, '0')}</SelectItem>)}
                         </SelectContent>
                     </Select>
-                    <ToggleGroup type="single" value={period} onValueChange={(val: 'am' | 'pm') => val && setPeriod(val)} className="gap-1">
+                    <ToggleGroup type="single" value={period} onValueChange={(val: 'am' | 'pm') => val && handleTimeChange(hour, minute, val)} className="gap-1">
                         <ToggleGroupItem value="am" className="p-2">AM</ToggleGroupItem>
                         <ToggleGroupItem value="pm" className="p-2">PM</ToggleGroupItem>
                     </ToggleGroup>
@@ -352,7 +362,3 @@ function FoodItemsArray({ control }: { control: any }) {
         </div>
     );
 }
-
-    
-
-    

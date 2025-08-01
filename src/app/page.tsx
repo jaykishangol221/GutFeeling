@@ -16,10 +16,10 @@ import type { AnalyzeTriggerFoodsInput } from "@/lib/types";
 import { supabase } from "@/lib/supabase";
 
 const parseDateFromDB = (dateStr: string): Date => {
-  // Supabase date is 'YYYY-MM-DD'. We need to parse it as UTC to avoid timezone shifts.
-  const [year, month, day] = dateStr.split('-').map(Number);
-  // Date.UTC returns a timestamp, new Date() converts it to a Date object in UTC.
-  return new Date(Date.UTC(year, month - 1, day));
+  // Supabase stores 'YYYY-MM-DD'. Create a date object interpreting it as UTC.
+  // Appending T12:00:00Z ensures it's parsed as noon UTC, avoiding timezone shifts
+  // that can happen at midnight.
+  return new Date(`${dateStr}T12:00:00Z`);
 }
 
 
@@ -63,6 +63,7 @@ export default function Home() {
   const handleFormSubmit = async (data: FoodIntake | BowelHabits | Flatulence) => {
     setIsSubmitting(true);
     
+    // Always format the date in UTC to prevent timezone shifts.
     const dateFormatted = formatInTimeZone(data.date, 'UTC', 'yyyy-MM-dd');
     
     let newEntry: Omit<Entry, 'id'> = { 
@@ -136,9 +137,10 @@ export default function Home() {
   const handleUpdateEntry = async (updatedEntry: Entry) => {
     const { id, type } = updatedEntry;
 
+    // Always format the date in UTC to prevent timezone shifts.
     const dateFormatted = formatInTimeZone(updatedEntry.date, 'UTC', 'yyyy-MM-dd');
 
-    let updateData: Partial<Omit<Entry, 'id' | 'date' | 'type'>> & { date: string } = {
+    let updateData: Partial<Omit<Entry, 'id' | 'type'>> & { date: string } = {
       date: dateFormatted,
       time: 'time' in updatedEntry ? updatedEntry.time : '00:00',
     };
@@ -147,9 +149,10 @@ export default function Home() {
         const foodEntry = updatedEntry as FoodIntake;
         updateData = {
             ...updateData,
-            food_items: foodEntry.food_items,
+            food_items: foodEntry.food_items || null,
             associated_symptoms: foodEntry.associated_symptoms || null,
             photo_url: foodEntry.photo_url || null,
+            // Explicitly nullify fields from other types
             consistency: null,
             urgency: null,
             completeness: null,
@@ -162,6 +165,7 @@ export default function Home() {
             consistency: bowelEntry.consistency,
             urgency: bowelEntry.urgency,
             completeness: bowelEntry.completeness,
+            // Explicitly nullify fields from other types
             food_items: null,
             associated_symptoms: null,
             photo_url: null,
@@ -173,6 +177,7 @@ export default function Home() {
             ...updateData,
             severity: flatulenceEntry.severity,
             associated_symptoms: flatulenceEntry.associated_symptoms || null,
+            // Explicitly nullify fields from other types
             food_items: null,
             photo_url: null,
             consistency: null,
@@ -181,6 +186,9 @@ export default function Home() {
         };
     }
     
+    // Remove any keys that have `undefined` as a value, as Supabase rejects them.
+    Object.keys(updateData).forEach(key => (updateData as any)[key] === undefined && delete (updateData as any)[key]);
+
     const { data, error } = await supabase
       .from('entries')
       .update(updateData)
