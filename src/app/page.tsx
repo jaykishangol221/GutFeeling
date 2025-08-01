@@ -122,12 +122,11 @@ export default function Home() {
   };
 
   const handleUpdateEntry = async (updatedEntry: Entry) => {
-    const { id, type, date, time } = updatedEntry;
+    const { id, type } = updatedEntry;
 
     let updateData: any = {
-      type,
-      date: format(new Date(date), 'yyyy-MM-dd'),
-      time,
+      date: format(new Date(updatedEntry.date), 'yyyy-MM-dd'),
+      time: updatedEntry.time,
     };
     
     if (type === 'food') {
@@ -183,7 +182,7 @@ export default function Home() {
       toast({
         variant: 'destructive',
         title: 'Update Failed',
-        description: 'Your entry could not be updated.',
+        description: 'Your entry could not be updated. Please try again.',
       });
       return;
     }
@@ -191,7 +190,12 @@ export default function Home() {
     if (data) {
       const newEntry = { ...data, date: new Date(data.date) } as Entry;
       setEntries((prevEntries) =>
-        prevEntries.map((e) => (e.id === id ? newEntry : e))
+        prevEntries.map((e) => (e.id === id ? newEntry : e)).sort((a, b) => {
+            const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
+            if (dateComparison !== 0) return dateComparison;
+            // @ts-ignore
+            return a.time.localeCompare(b.time);
+        })
       );
       toast({
         title: 'Entry Updated',
@@ -334,3 +338,5 @@ export default function Home() {
     </div>
   );
 }
+
+    

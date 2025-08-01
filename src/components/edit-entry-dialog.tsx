@@ -46,8 +46,7 @@ const formatTimeForDB = (hour: number, minute: number, period: 'am' | 'pm') => {
     let militaryHour = hour;
     if (period === 'pm' && hour < 12) {
         militaryHour += 12;
-    }
-    if (period === 'am' && hour === 12) {
+    } else if (period === 'am' && hour === 12) {
         militaryHour = 0;
     }
     return `${String(militaryHour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
@@ -72,22 +71,31 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
     
     const form = useForm<Entry>({
         resolver: zodResolver(getSchema(entry.type)),
-        // The form is reset with useEffect, so defaultValues can be minimal
+        // Form is reset with useEffect, so defaultValues can be minimal.
+        // We set a default value for 'type' so the resolver can pick the correct schema.
+        defaultValues: { type: entry.type } 
     });
 
     React.useEffect(() => {
         if (isOpen && entry) {
+            const schema = getSchema(entry.type);
             form.reset({
                 ...entry,
                 date: new Date(entry.date),
-                // Ensure `time` is set for all types for the shared component
                 time: 'time' in entry ? entry.time : '00:00',
+            }, {
+                // Keep the resolver updated in case the type changes, although we don't allow type changes.
+                // It's good practice for complex forms.
             });
         }
     }, [entry, isOpen, form]);
     
     const onSubmit = (data: Entry) => {
-        onSave(data);
+        const finalData = {
+            ...entry,
+            ...data,
+        };
+        onSave(finalData);
         onClose();
     };
 
@@ -124,7 +132,6 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
 function SharedDateAndTimeFields({ form }: { form: any }) {
     const { control, watch, setValue } = form;
     
-    // This watch will trigger re-renders, which is what we need.
     const timeValue = watch('time'); 
 
     const { hour: initialHour, minute: initialMinute, period: initialPeriod } = React.useMemo(() => parseTimeFromDB(timeValue), [timeValue]);
@@ -133,7 +140,8 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
     const [minute, setMinute] = React.useState(initialMinute);
     const [period, setPeriod] = React.useState<'am' | 'pm'>(initialPeriod);
 
-    // When the initial values change (i.e. a new entry is selected for editing), update the local state.
+    // When the form's 'time' value changes (i.e., a new entry is selected for editing),
+    // update the local state of the time picker.
     React.useEffect(() => {
         const { hour, minute, period } = parseTimeFromDB(timeValue);
         setHour(hour);
@@ -141,7 +149,7 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
         setPeriod(period);
     }, [timeValue]);
 
-    // When the user changes the time, update the form's 'time' field.
+    // When the user changes the time in the picker, update the form's 'time' field.
     React.useEffect(() => {
         setValue('time', formatTimeForDB(hour, minute, period), { shouldValidate: true, shouldDirty: true });
     }, [hour, minute, period, setValue]);
@@ -264,12 +272,15 @@ function FoodItemsArray({ control }: { control: any }) {
 }
 
 function BowelFields({ form }: { form: any }) {
+    const { control, watch } = form;
+    const consistencyValue = watch('consistency');
+
     return (
         <>
-            <FormField control={form.control} name="consistency" render={({ field }) => (
+            <FormField control={control} name="consistency" render={({ field }) => (
               <FormItem>
                 <FormLabel>Consistency (Bristol Stool Scale)</FormLabel>
-                <p className="text-sm text-muted-foreground">{bristolScale[field.value as keyof typeof bristolScale]}</p>
+                <p className="text-sm text-muted-foreground">{bristolScale[consistencyValue as keyof typeof bristolScale]}</p>
                 <FormControl>
                   <Slider min={1} max={7} step={1} value={[field.value]} onValueChange={(vals) => field.onChange(vals[0])} />
                 </FormControl>
@@ -277,10 +288,10 @@ function BowelFields({ form }: { form: any }) {
               </FormItem>
             )}/>
             <div className="flex gap-4">
-              <FormField control={form.control} name="urgency" render={({ field }) => (
+              <FormField control={control} name="urgency" render={({ field }) => (
                 <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm flex-1"><div className="space-y-0.5"><FormLabel>Urgency <AlertCircle className="inline h-4 w-4 ml-1"/></FormLabel></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl></FormItem>
               )}/>
-              <FormField control={form.control} name="completeness" render={({ field }) => (
+              <FormField control={control} name="completeness" render={({ field }) => (
                 <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm flex-1"><div className="space-y-0.5"><FormLabel>Completeness <Smile className="inline h-4 w-4 ml-1"/></FormLabel></div><FormControl><Switch checked={field.value} onCheckedChange={field.onChange}/></FormControl></FormItem>
               )}/>
             </div>
@@ -315,3 +326,5 @@ function FlatulenceFields({ form }: { form: any }) {
         </>
     )
 }
+
+    
