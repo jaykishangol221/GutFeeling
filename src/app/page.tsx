@@ -135,49 +135,35 @@ export default function Home() {
   const handleUpdateEntry = async (updatedEntry: Entry) => {
     const { id, type } = updatedEntry;
 
-    const dateFormatted = formatInTimeZone(updatedEntry.date, 'UTC', 'yyyy-MM-dd');
+    // Create a mutable copy of the updated entry
+    const updateData: { [key: string]: any } = { ...updatedEntry };
 
-    let updateData: Partial<Omit<Entry, 'id' | 'type'>> & { date: string } = {
-      date: dateFormatted,
-      time: 'time' in updatedEntry ? updatedEntry.time : '00:00',
-    };
-    
+    // Format the date consistently
+    updateData.date = formatInTimeZone(updatedEntry.date, 'UTC', 'yyyy-MM-dd');
+
+    // Remove fields that should not be sent in the update payload
+    delete updateData.id; 
+    delete updateData.type;
+    // @ts-ignore
+    delete updateData.photo;
+
+    // Set irrelevant fields to null based on the entry type
     if (type === 'food') {
-        const foodEntry = updatedEntry as FoodIntake;
-        updateData = {
-            ...updateData,
-            food_items: foodEntry.food_items || null,
-            associated_symptoms: foodEntry.associated_symptoms || null,
-            photo_url: foodEntry.photo_url || null,
-            consistency: null,
-            urgency: null,
-            completeness: null,
-            severity: null,
-        };
+        updateData.consistency = null;
+        updateData.urgency = null;
+        updateData.completeness = null;
+        updateData.severity = null;
     } else if (type === 'bowel') {
-        const bowelEntry = updatedEntry as BowelHabits;
-        updateData = {
-            ...updateData,
-            consistency: bowelEntry.consistency,
-            urgency: bowelEntry.urgency,
-            completeness: bowelEntry.completeness,
-            food_items: null,
-            associated_symptoms: null,
-            photo_url: null,
-            severity: null,
-        };
+        updateData.food_items = null;
+        updateData.associated_symptoms = null;
+        updateData.photo_url = null;
+        updateData.severity = null;
     } else if (type === 'flatulence') {
-        const flatulenceEntry = updatedEntry as Flatulence;
-        updateData = {
-            ...updateData,
-            severity: flatulenceEntry.severity,
-            associated_symptoms: flatulenceEntry.associated_symptoms || null,
-            food_items: null,
-            photo_url: null,
-            consistency: null,
-            urgency: null,
-            completeness: null,
-        };
+        updateData.food_items = null;
+        updateData.photo_url = null;
+        updateData.consistency = null;
+        updateData.urgency = null;
+        updateData.completeness = null;
     }
     
     const { data, error } = await supabase
@@ -352,3 +338,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
