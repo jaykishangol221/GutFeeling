@@ -43,7 +43,8 @@ export default function Home() {
         });
       } else if (data) {
         // The data from supabase will have date as string, need to convert it back to Date object
-        const formattedEntries = data.map(e => ({...e, date: new Date(`${e.date}#UTC`)}));
+        // Appending 'T00:00:00' makes it explicit that this is a local time, preventing timezone shifts.
+        const formattedEntries = data.map(e => ({...e, date: new Date(`${e.date}T00:00:00`)}));
         setEntries(formattedEntries);
       } else {
         // Handle case where data is null but there is no error, often due to RLS
@@ -115,7 +116,7 @@ export default function Home() {
     }
 
     if (dbData) {
-        const returnedEntry = { ...dbData, date: new Date(`${dbData.date}#UTC`) } as Entry;
+        const returnedEntry = { ...dbData, date: new Date(`${dbData.date}T00:00:00`) } as Entry;
         setEntries(prevEntries => [...prevEntries, returnedEntry].sort((a, b) => {
             const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
             if (dateComparison !== 0) return dateComparison;
@@ -126,19 +127,19 @@ export default function Home() {
 
     toast({
       title: "Entry Added",
-      description: `Your entry for ${format(new Date(dateFormatted + '#UTC'), "MMMM d, yyyy")} has been saved.`,
+      description: `Your entry for ${format(new Date(dateFormatted + 'T00:00:00'), "MMMM d, yyyy")} has been saved.`,
     });
   };
 
   const handleUpdateEntry = async (updatedEntry: Entry) => {
     const { id, type } = updatedEntry;
 
-    // Use a timezone that's unlikely to cause day-before shifts, like UTC.
     const dateFormatted = formatInTimeZone(updatedEntry.date, 'UTC', 'yyyy-MM-dd');
 
-    let updateData: any = {
+    let updateData: Partial<Entry> & { date: string, time: string, type: string } = {
       date: dateFormatted,
-      time: updatedEntry.time,
+      time: 'time' in updatedEntry ? updatedEntry.time : '00:00',
+      type: type,
     };
     
     if (type === 'food') {
@@ -148,7 +149,6 @@ export default function Home() {
         food_items: foodEntry.food_items,
         associated_symptoms: foodEntry.associated_symptoms || null,
         photo_url: foodEntry.photo_url || null,
-        // Set other types to null to ensure data integrity
         consistency: null,
         urgency: null,
         completeness: null,
@@ -161,7 +161,6 @@ export default function Home() {
         consistency: bowelEntry.consistency,
         urgency: bowelEntry.urgency,
         completeness: bowelEntry.completeness,
-        // Set other types to null
         food_items: null,
         associated_symptoms: null,
         photo_url: null,
@@ -173,7 +172,6 @@ export default function Home() {
         ...updateData,
         severity: flatulenceEntry.severity,
         associated_symptoms: flatulenceEntry.associated_symptoms || null,
-        // Set other types to null
         food_items: null,
         photo_url: null,
         consistency: null,
@@ -200,7 +198,7 @@ export default function Home() {
     }
 
     if (data) {
-      const newEntry = { ...data, date: new Date(`${data.date}#UTC`) } as Entry;
+      const newEntry = { ...data, date: new Date(`${data.date}T00:00:00`) } as Entry;
       setEntries((prevEntries) =>
         prevEntries.map((e) => (e.id === id ? newEntry : e)).sort((a, b) => {
             const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
@@ -241,7 +239,7 @@ export default function Home() {
 
   const groupEntriesByDay = (entries: Entry[]): AnalyzeTriggerFoodsInput => {
     const grouped = entries.reduce((acc, entry) => {
-      const dateStr = format(entry.date, 'yyyy-MM-dd');
+      const dateStr = formatInTimeZone(entry.date, 'UTC', 'yyyy-MM-dd');
       if (!acc[dateStr]) {
         acc[dateStr] = {
           date: dateStr,
@@ -354,5 +352,3 @@ export default function Home() {
     </div>
   );
 }
-
-    

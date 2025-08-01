@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { foodIntakeSchema, bowelHabitsSchema, flatulenceSchema, editEntrySchema } from "@/lib/schemas";
 import type { Entry } from "@/lib/types";
 import { format } from "date-fns";
-import { formatInTimeZone } from 'date-fns-tz';
+import { formatInTimeZone, toDate } from 'date-fns-tz';
 import { CalendarIcon, PlusCircle, Trash2, Wind, ChevronsRight, Smile, AlertCircle, Utensils } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -77,9 +77,10 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
 
     React.useEffect(() => {
         if (isOpen && entry) {
+            const entryDate = toDate(entry.date, { timeZone: 'UTC' });
             form.reset({
                 ...entry,
-                date: new Date(entry.date),
+                date: entryDate,
                 time: 'time' in entry ? entry.time : '00:00',
             });
         }
