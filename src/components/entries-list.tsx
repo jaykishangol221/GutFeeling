@@ -49,9 +49,9 @@ const EntryDetails = ({ entry }: { entry: Entry }) => {
         case 'flatulence':
             return (
                 <div>
-                    <p>
+                    <div>
                         Severity: <Badge variant="secondary">{entry.severity}</Badge>
-                    </p>
+                    </div>
                     {entry.associated_symptoms && entry.associated_symptoms.length > 0 && (
                         <p>Symptoms: <span className="text-destructive/80">{entry.associated_symptoms}</span></p>
                     )}
