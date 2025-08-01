@@ -18,7 +18,7 @@ const parseDateFromDB = (dateStr: string): Date => {
   const [year, month, day] = dateStr.split('-').map(Number);
   // Create a Date object in UTC to avoid timezone shifts.
   // The month is 0-indexed in JavaScript's Date, so we subtract 1.
-  return new Date(Date.UTC(year, month - 1, day));
+  return new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
 }
 
 
@@ -135,40 +135,26 @@ export default function Home() {
   };
 
   const handleUpdateEntry = async (updatedEntry: Entry) => {
-    const { id } = updatedEntry;
+    const { id, type } = updatedEntry;
+    
+    // Create a clean object for the update payload
+    const updateData: { [key: string]: any } = {
+        date: formatInTimeZone(updatedEntry.date, 'UTC', 'yyyy-MM-dd'),
+        time: updatedEntry.time,
+    };
 
-    // Create a mutable copy to prepare for Supabase.
-    // This starts with all fields and we remove/modify as needed.
-    const updateData: { [key: string]: any } = { ...updatedEntry };
-
-    // Format the date consistently for the database, ensuring UTC.
-    updateData.date = formatInTimeZone(updatedEntry.date, 'UTC', 'yyyy-MM-dd');
-
-    // Clean up the object for Supabase: remove fields that don't exist in the DB table
-    // or are not meant to be updated.
-    delete updateData.id; 
-    delete updateData.type; // Should not change the type of an existing entry.
-    // @ts-ignore
-    delete updateData.photo; // 'photo' is for file upload, not a DB column.
-
-    // To maintain data integrity, set fields that are not relevant for this entry type to null.
-    // This prevents leaving stale data from a previous state.
-    if (updatedEntry.type === 'food') {
-        updateData.consistency = null;
-        updateData.urgency = null;
-        updateData.completeness = null;
-        updateData.severity = null;
-    } else if (updatedEntry.type === 'bowel') {
-        updateData.food_items = null;
-        updateData.associated_symptoms = null;
-        updateData.photo_url = null;
-        updateData.severity = null;
-    } else if (updatedEntry.type === 'flatulence') {
-        updateData.food_items = null;
-        updateData.photo_url = null;
-        updateData.consistency = null;
-        updateData.urgency = null;
-        updateData.completeness = null;
+    // Add fields specific to the entry type
+    if (type === 'food') {
+        updateData.food_items = updatedEntry.food_items;
+        updateData.associated_symptoms = updatedEntry.associated_symptoms;
+        // photo_url is not updated here, as photo uploads are handled on creation
+    } else if (type === 'bowel') {
+        updateData.consistency = updatedEntry.consistency;
+        updateData.urgency = updatedEntry.urgency;
+        updateData.completeness = updatedEntry.completeness;
+    } else if (type === 'flatulence') {
+        updateData.severity = updatedEntry.severity;
+        updateData.associated_symptoms = updatedEntry.associated_symptoms;
     }
     
     const { data, error } = await supabase
@@ -344,5 +330,3 @@ export default function Home() {
     </div>
   );
 }
-
-    

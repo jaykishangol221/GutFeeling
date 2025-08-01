@@ -56,18 +56,20 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
         // as we will reset the form inside useEffect when the entry prop changes.
     });
 
+    const { control, watch, setValue, reset } = form;
+
     // This useEffect is crucial. It listens for changes to the specific `entry` being edited.
     // When a new entry is selected, it completely resets the form with the new entry's data,
     // ensuring no state from a previous edit "leaks" into the current one.
     React.useEffect(() => {
         if (isOpen && entry) {
-            form.reset({
+            reset({
                 ...entry,
                 date: entry.date, // This is now a correct Date object from page.tsx
                 time: 'time' in entry ? entry.time : '00:00',
             });
         }
-    }, [entry, isOpen, form]);
+    }, [entry, isOpen, reset]);
     
     const onSubmit = (data: Entry) => {
         const finalData = {
@@ -113,9 +115,7 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
     
     const timeValue = watch('time'); 
     
-    // This local state is now correctly re-calculated every time the component re-renders
-    // with a new `timeValue` from the form's state.
-    const { hour, minute, period } = React.useMemo(() => {
+    const timeParts = React.useMemo(() => {
         if (!timeValue || !timeValue.includes(':')) return { hour: 12, minute: 0, period: 'pm' as 'am' | 'pm'};
         const [h, m] = timeValue.split(':').map(Number);
         const currentPeriod = h >= 12 ? 'pm' : 'am';
@@ -124,7 +124,35 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
         return { hour: currentHour, minute: m, period: currentPeriod as 'am' | 'pm' };
     }, [timeValue]);
 
-    const handleTimeChange = (newHour: number, newMinute: number, newPeriod: 'am' | 'pm') => {
+    const [hour, setHour] = React.useState(timeParts.hour);
+    const [minute, setMinute] = React.useState(timeParts.minute);
+    const [period, setPeriod] = React.useState<'am' | 'pm'>(timeParts.period);
+
+    React.useEffect(() => {
+        setHour(timeParts.hour);
+        setMinute(timeParts.minute);
+        setPeriod(timeParts.period);
+    }, [timeParts]);
+
+
+    const handleTimeChange = (type: 'hour' | 'minute' | 'period', value: number | 'am' | 'pm') => {
+        let newHour = hour;
+        let newMinute = minute;
+        let newPeriod = period;
+
+        if (type === 'hour') {
+            newHour = value as number;
+            setHour(newHour);
+        }
+        if (type === 'minute') {
+            newMinute = value as number;
+            setMinute(newMinute);
+        }
+        if (type === 'period') {
+            newPeriod = value as 'am' | 'pm';
+            setPeriod(newPeriod);
+        }
+        
         let militaryHour = newHour;
         if (newPeriod === 'pm' && newHour < 12) {
             militaryHour += 12;
@@ -152,7 +180,7 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
                             !field.value && "text-muted-foreground"
                           )}
                         >
-                          {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                          {field.value ? format(field.value, "PPP", { timeZone: 'UTC' }) : <span>Pick a date</span>}
                           <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                         </Button>
                       </FormControl>
@@ -174,19 +202,19 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
             <div className="flex-1">
                 <FormLabel>Time</FormLabel>
                 <div className="flex gap-1">
-                    <Select value={String(hour)} onValueChange={(val) => handleTimeChange(parseInt(val), minute, period)}>
+                    <Select value={String(hour)} onValueChange={(val) => handleTimeChange('hour', parseInt(val))}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                             {[...Array(12).keys()].map(i => <SelectItem key={i+1} value={String(i+1)}>{i+1}</SelectItem>)}
                         </SelectContent>
                     </Select>
-                     <Select value={String(minute).padStart(2, '0')} onValueChange={(val) => handleTimeChange(hour, parseInt(val), period)}>
+                     <Select value={String(minute).padStart(2, '0')} onValueChange={(val) => handleTimeChange('minute', parseInt(val))}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                              {[...Array(12).keys()].map(i => <SelectItem key={i*5} value={String(i*5).padStart(2,'0')}>{String(i*5).padStart(2, '0')}</SelectItem>)}
                         </SelectContent>
                     </Select>
-                    <ToggleGroup type="single" value={period} onValueChange={(val: 'am' | 'pm') => val && handleTimeChange(hour, minute, val)} className="gap-1">
+                    <ToggleGroup type="single" value={period} onValueChange={(val: 'am' | 'pm') => val && handleTimeChange('period', val)} className="gap-1">
                         <ToggleGroupItem value="am" className="p-2">AM</ToggleGroupItem>
                         <ToggleGroupItem value="pm" className="p-2">PM</ToggleGroupItem>
                     </ToggleGroup>
@@ -305,5 +333,3 @@ function FlatulenceFields({ form }: { form: any }) {
         </>
     )
 }
-
-    
