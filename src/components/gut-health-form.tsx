@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from 'react';
@@ -58,22 +59,39 @@ const formatTimeForDB = (hour: number, minute: number, period: 'am' | 'pm') => {
 };
 
 export default function GutHealthForm({ onSubmit, isSubmitting }: GutHealthFormProps) {
-  const { hour, minute, period } = getCurrentTimeParts();
+  const [isClient, setIsClient] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  const { hour, minute, period } = isClient ? getCurrentTimeParts() : { hour: 12, minute: 0, period: 'pm' as 'am'|'pm' };
 
   const foodForm = useForm<FoodIntake>({
     resolver: zodResolver(foodIntakeSchema),
-    defaultValues: { type: 'food', date: new Date(), time: formatTimeForDB(hour, minute, period), food_items: [{ name: "", quantity: "" }], associated_symptoms: "" },
+    defaultValues: { type: 'food', date: undefined, time: formatTimeForDB(hour, minute, period), food_items: [{ name: "", quantity: "" }], associated_symptoms: "" },
   });
 
   const bowelForm = useForm<BowelHabits>({
     resolver: zodResolver(bowelHabitsSchema),
-    defaultValues: { type: 'bowel', date: new Date(), time: formatTimeForDB(hour, minute, period), consistency: 4, urgency: false, completeness: false },
+    defaultValues: { type: 'bowel', date: undefined, time: formatTimeForDB(hour, minute, period), consistency: 4, urgency: false, completeness: false },
   });
   
   const flatulenceForm = useForm<Flatulence>({
     resolver: zodResolver(flatulenceSchema),
-    defaultValues: { type: 'flatulence', date: new Date(), time: formatTimeForDB(hour, minute, period), severity: "mild", associated_symptoms: "" },
+    defaultValues: { type: 'flatulence', date: undefined, time: formatTimeForDB(hour, minute, period), severity: "mild", associated_symptoms: "" },
   });
+
+  React.useEffect(() => {
+    if (isClient) {
+      const now = new Date();
+      const { hour, minute, period } = getCurrentTimeParts();
+      const formattedTime = formatTimeForDB(hour, minute, period);
+      foodForm.reset({ type: 'food', date: now, time: formattedTime, food_items: [{ name: "", quantity: "" }], associated_symptoms: "" });
+      bowelForm.reset({ type: 'bowel', date: now, time: formattedTime, consistency: 4, urgency: false, completeness: false });
+      flatulenceForm.reset({ type: 'flatulence', date: now, time: formattedTime, severity: "mild", associated_symptoms: "" });
+    }
+  }, [isClient, foodForm, bowelForm, flatulenceForm]);
 
   const handleFoodSubmit = (data: FoodIntake) => {
     onSubmit(data);
@@ -89,6 +107,31 @@ export default function GutHealthForm({ onSubmit, isSubmitting }: GutHealthFormP
     onSubmit(data);
     const { hour, minute, period } = getCurrentTimeParts();
     flatulenceForm.reset({ type: 'flatulence', date: new Date(), time: formatTimeForDB(hour, minute, period), severity: "mild", associated_symptoms: "" });
+  }
+
+  if (!isClient) {
+    return (
+      <Card className="w-full">
+        <CardHeader>
+          <CardTitle>Log Your Day</CardTitle>
+          <CardDescription>Add a new entry to track your gut health.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="pt-4 space-y-6">
+            <div className="flex gap-4 items-end">
+              <div className="flex flex-col flex-1 space-y-2">
+                <div className="h-6 w-1/4 bg-muted rounded-md animate-pulse"></div>
+                <div className="h-10 w-full bg-muted rounded-md animate-pulse"></div>
+              </div>
+              <div className="flex-1 space-y-2">
+                <div className="h-6 w-1/4 bg-muted rounded-md animate-pulse"></div>
+                <div className="h-10 w-full bg-muted rounded-md animate-pulse"></div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
   }
 
   return (
@@ -309,5 +352,7 @@ function FoodItemsArray({ control }: { control: any }) {
         </div>
     );
 }
+
+    
 
     
