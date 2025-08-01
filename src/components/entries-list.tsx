@@ -11,10 +11,11 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import Image from "next/image";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface EntriesListProps {
   entries: Entry[];
+  isLoading: boolean;
 }
 
 const EntryIcon = ({ type }: { type: Entry['type'] }) => {
@@ -35,9 +36,9 @@ const EntryDetails = ({ entry }: { entry: Entry }) => {
         case 'food':
             return (
                 <div className="space-y-2">
-                    <p>{entry.food_items.map(f => `${f.name} (${f.quantity})`).join(', ')}</p>
+                    <div>{entry.food_items.map(f => `${f.name} (${f.quantity})`).join(', ')}</div>
                     {entry.associated_symptoms && entry.associated_symptoms.length > 0 && (
-                        <p>Symptoms: <span className="text-destructive/80">{entry.associated_symptoms}</span></p>
+                        <div>Symptoms: <span className="text-destructive/80">{entry.associated_symptoms}</span></div>
                     )}
                     {entry.photo_url && (
                         <div className="mt-2">
@@ -50,9 +51,9 @@ const EntryDetails = ({ entry }: { entry: Entry }) => {
             );
         case 'bowel':
             return (
-                 <p>
+                 <div>
                     Consistency: {entry.consistency} | Urgency: {entry.urgency ? "Yes" : "No"} | Completeness: {entry.completeness ? "Yes" : "No"}
-                </p>
+                </div>
             );
         case 'flatulence':
             return (
@@ -61,7 +62,7 @@ const EntryDetails = ({ entry }: { entry: Entry }) => {
                         Severity: <Badge variant="secondary">{entry.severity}</Badge>
                     </div>
                     {entry.associated_symptoms && entry.associated_symptoms.length > 0 && (
-                        <p>Symptoms: <span className="text-destructive/80">{entry.associated_symptoms}</span></p>
+                        <div>Symptoms: <span className="text-destructive/80">{entry.associated_symptoms}</span></div>
                     )}
                 </div>
             );
@@ -70,8 +71,29 @@ const EntryDetails = ({ entry }: { entry: Entry }) => {
     }
 }
 
+const LoadingSkeleton = () => (
+    <div className="space-y-6">
+        {[...Array(3)].map((_, i) => (
+            <div key={i}>
+                <Skeleton className="h-7 w-1/2 mb-2" />
+                <ul className="space-y-3 border-l-2 border-border ml-2 pl-4">
+                    {[...Array(2)].map((_, j) => (
+                        <li key={j} className="flex gap-4">
+                            <Skeleton className="h-5 w-5 rounded-full" />
+                            <div className="flex-grow space-y-2">
+                                <Skeleton className="h-5 w-1/4" />
+                                <Skeleton className="h-8 w-full" />
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        ))}
+    </div>
+);
 
-export default function EntriesList({ entries }: EntriesListProps) {
+
+export default function EntriesList({ entries, isLoading }: EntriesListProps) {
   const sortedEntries = [...entries].sort((a, b) => {
     const dateComp = new Date(b.date).getTime() - new Date(a.date).getTime();
     if (dateComp !== 0) return dateComp;
@@ -99,7 +121,9 @@ export default function EntriesList({ entries }: EntriesListProps) {
         <CardDescription>Review your past entries.</CardDescription>
       </CardHeader>
       <CardContent>
-        {Object.keys(groupedEntries).length > 0 ? (
+        {isLoading ? (
+          <LoadingSkeleton />
+        ) : Object.keys(groupedEntries).length > 0 ? (
           <div className="space-y-6">
             {Object.entries(groupedEntries).map(([date, entriesOnDate]) => (
                 <div key={date}>

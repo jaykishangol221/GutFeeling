@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Leaf } from "lucide-react";
 import { format } from "date-fns";
 import { analyzeTriggerFoods, AnalyzeTriggerFoodsOutput } from "@/ai/flows/analyze-trigger-foods";
@@ -19,21 +19,50 @@ export default function Home() {
   const [analysis, setAnalysis] = useState<AnalyzeTriggerFoodsOutput | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  
+  useEffect(() => {
+    const fetchEntries = async () => {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('entries')
+        .select('*')
+        .order('date', { ascending: true })
+        .order('time', { ascending: true });
+
+      if (error) {
+        console.error('Error fetching entries:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: 'Could not fetch your entries.',
+        });
+      } else if (data) {
+        // The data from supabase will have date as string, need to convert it back to Date object
+        const formattedEntries = data.map(e => ({...e, date: new Date(e.date)}));
+        setEntries(formattedEntries);
+      }
+      setLoading(false);
+    };
+
+    fetchEntries();
+  }, [toast]);
 
   const handleFormSubmit = async (data: FoodIntake | BowelHabits | Flatulence) => {
     setIsSubmitting(true);
-    let newEntry: Entry = { ...data };
+    let newEntry: Partial<Entry> = { ...data };
 
+    // Handle photo upload if present
     if (data.type === 'food' && data.photo && data.photo.length > 0) {
         const file = data.photo[0];
         const fileName = `${Date.now()}-${file.name}`;
-        const { data: uploadData, error } = await supabase.storage
+        const { data: uploadData, error: uploadError } = await supabase.storage
             .from('meal-photos')
             .upload(fileName, file);
 
-        if (error) {
-            console.error('Error uploading image:', error);
+        if (uploadError) {
+            console.error('Error uploading image:', uploadError);
             toast({
                 variant: 'destructive',
                 title: 'Image Upload Failed',
@@ -49,9 +78,30 @@ export default function Home() {
         
         newEntry = { ...newEntry, photo_url: publicUrl };
     }
+    
+    // @ts-ignore
+    delete newEntry.photo;
+
+    const { data: dbData, error: dbError } = await supabase
+        .from('entries')
+        .insert([newEntry])
+        .select()
+        .single();
+    
+    setIsSubmitting(false);
+
+    if (dbError) {
+        console.error('Error saving entry:', dbError);
+        toast({
+            variant: 'destructive',
+            title: 'Save Failed',
+            description: 'Your entry could not be saved. Please try again.',
+        });
+        return;
+    }
 
 
-    setEntries(prevEntries => [...prevEntries, newEntry].sort((a, b) => {
+    setEntries(prevEntries => [...prevEntries, {...dbData, date: new Date(dbData.date) } as Entry].sort((a, b) => {
         const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
         if (dateComparison !== 0) return dateComparison;
         // @ts-ignore
@@ -60,9 +110,8 @@ export default function Home() {
 
     toast({
       title: "Entry Added",
-      description: `Your entry for ${format(data.date, "MMMM d, yyyy")} has been saved.`,
+      description: `Your entry for ${format(new Date(data.date), "MMMM d, yyyy")} has been saved.`,
     });
-    setIsSubmitting(false);
   };
 
   const groupEntriesByDay = (entries: Entry[]): AnalyzeTriggerFoodsInput => {
@@ -155,7 +204,7 @@ export default function Home() {
               <TriggerFoodAnalysis onAnalyze={handleAnalyze} analysis={analysis} isAnalyzing={isAnalyzing} />
               <SymptomsChart entries={entries} />
             </div>
-            <EntriesList entries={entries} />
+            <EntriesList entries={entries} isLoading={loading}/>
           </div>
         </div>
       </main>
