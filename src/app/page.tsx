@@ -123,14 +123,19 @@ export default function Home() {
   const handleUpdateEntry = async (updatedEntry: Entry) => {
     const { id, ...updateData } = updatedEntry;
 
-    // Handle photo changes if necessary (this example doesn't, but could be extended)
-    // For simplicity, we assume photo_url is either existing or null
+    // Format date for Supabase
+    const submissionData = {
+        ...updateData,
+        date: format(new Date(updateData.date), 'yyyy-MM-dd')
+    };
+
+    // Remove client-side only fields
     // @ts-ignore
-    delete updateData.photo;
+    delete submissionData.photo;
 
     const { data, error } = await supabase
         .from('entries')
-        .update(updateData)
+        .update(submissionData)
         .eq('id', id)
         .select()
         .single();

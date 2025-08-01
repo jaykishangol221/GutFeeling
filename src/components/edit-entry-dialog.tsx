@@ -34,6 +34,7 @@ const bristolScale = {
 };
 
 const parseTimeFromDB = (time: string) => {
+    if (!time || !time.includes(':')) return { hour: 12, minute: 0, period: 'pm' as 'am' | 'pm'};
     const [h, m] = time.split(':').map(Number);
     const period = h >= 12 ? 'pm' : 'am';
     let hour = h % 12;
@@ -71,18 +72,19 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
     
     const form = useForm<Entry>({
         resolver: zodResolver(getSchema(entry.type)),
-        defaultValues: {
-            ...entry,
-            date: new Date(entry.date), // Ensure date is a Date object
-        }
+        // The form is reset with useEffect, so defaultValues can be minimal
     });
 
     React.useEffect(() => {
-        form.reset({
-            ...entry,
-            date: new Date(entry.date)
-        })
-    }, [entry, form]);
+        if (isOpen) {
+            form.reset({
+                ...entry,
+                date: new Date(entry.date),
+                // Ensure `time` is set for all types for the shared component
+                time: 'time' in entry ? entry.time : '00:00',
+            });
+        }
+    }, [entry, isOpen, form]);
     
     const onSubmit = (data: Entry) => {
         onSave(data);
@@ -121,15 +123,26 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
 
 function SharedDateAndTimeFields({ form }: { form: any }) {
     const { control, watch, setValue } = form;
-    const timeValue = watch('time');
-    const {hour: initialHour, minute: initialMinute, period: initialPeriod} = parseTimeFromDB(timeValue);
     
+    // This watch will trigger re-renders, which is what we need.
+    const timeValue = watch('time'); 
+
+    const { hour: initialHour, minute: initialMinute, period: initialPeriod } = React.useMemo(() => parseTimeFromDB(timeValue), [timeValue]);
+
     const [hour, setHour] = React.useState(initialHour);
     const [minute, setMinute] = React.useState(initialMinute);
     const [period, setPeriod] = React.useState<'am' | 'pm'>(initialPeriod);
 
+    // When the initial values change (i.e. a new entry is selected for editing), update the local state.
     React.useEffect(() => {
-        setValue('time', formatTimeForDB(hour, minute, period));
+        setHour(initialHour);
+        setMinute(initialMinute);
+        setPeriod(initialPeriod);
+    }, [initialHour, initialMinute, initialPeriod]);
+
+    // When the user changes the time, update the form's 'time' field.
+    React.useEffect(() => {
+        setValue('time', formatTimeForDB(hour, minute, period), { shouldValidate: true, shouldDirty: true });
     }, [hour, minute, period, setValue]);
 
     return (
