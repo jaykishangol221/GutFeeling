@@ -67,3 +67,6 @@ export const gutHealthDaySchema = z.object({
 
 
 export const analyzeTriggerFoodsInputSchema = z.array(gutHealthDaySchema).describe('An array of gut health data grouped by day.');
+
+export const SuggestFoodInputSchema = z.string().describe('The partial food name to get suggestions for.');
+export const SuggestFoodOutputSchema = z.array(z.string()).describe('A list of food item suggestions.');

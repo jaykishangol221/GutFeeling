@@ -3,14 +3,15 @@
 import { useState } from "react";
 import { Leaf } from "lucide-react";
 import { format } from "date-fns";
-import { analyzeTriggerFoods, AnalyzeTriggerFoodsInput } from "@/ai/flows/analyze-trigger-foods";
+import { analyzeTriggerFoods, AnalyzeTriggerFoodsOutput } from "@/ai/flows/analyze-trigger-foods";
 import type { Entry, FoodIntake, BowelHabits, Flatulence } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import GutHealthForm from "@/components/gut-health-form";
 import EntriesList from "@/components/entries-list";
 import SymptomsChart from "@/components/symptoms-chart";
 import TriggerFoodAnalysis from "@/components/trigger-food-analysis";
-import type { AnalyzeTriggerFoodsOutput } from "@/ai/flows/analyze-trigger-foods";
+import type { AnalyzeTriggerFoodsInput } from "@/lib/types";
+
 
 export default function Home() {
   const [entries, setEntries] = useState<Entry[]>([]);

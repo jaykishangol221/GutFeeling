@@ -41,7 +41,7 @@ Gut Health Data (grouped by day):
   Food Intake:
   {{#if food_intake}}
     {{#each food_intake}}
-      - Time: {{time}}, Food: {{#each food_items}}{{name}} ({{quantity}}){{#unless @last}}, {{/unless}}{{/each}}, Symptoms: {{#if associated_symptoms}}{{associated_symptoms}}{{else}}None{{/if}}
+      - Time: {{time}}, Food: {{#each food_items}}{{name}} ({{quantity}}){{#unless @last}}, {{/unless}}{{/each}}, Symptoms: {{#if associated_symptoms}}{{#each associated_symptoms}}{{.}}{{#unless @last}}, {{/unless}}{{/each}}{{else}}None{{/if}}
     {{/each}}
   {{else}}
     No food recorded.
@@ -50,7 +50,7 @@ Gut Health Data (grouped by day):
   Flatulence Events:
   {{#if flatulence}}
     {{#each flatulence}}
-      - Time: {{time}}, Severity: {{severity}}, Symptoms: {{#if associated_symptoms}}{{associated_symptoms}}{{else}}None{{/if}}
+      - Time: {{time}}, Severity: {{severity}}, Symptoms: {{#if associated_symptoms}}{{#each associated_symptoms}}{{.}}{{#unless @last}}, {{/unless}}{{/each}}{{else}}None{{/if}}
     {{/each}}
   {{else}}
     No flatulence events recorded.

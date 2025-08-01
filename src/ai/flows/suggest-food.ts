@@ -5,22 +5,12 @@
  *
  * This file defines a flow that takes a partial food name and returns a list of suggested
  * food items.
- *
- * @exports {
- *   suggestFood: (input: SuggestFoodInput) => Promise<SuggestFoodOutput>;
- *   SuggestFoodInput: type
- *   SuggestFoodOutput: type
- * }
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import type { SuggestFoodInput, SuggestFoodOutput } from '@/lib/types';
+import { SuggestFoodInputSchema, SuggestFoodOutputSchema } from '@/lib/schemas';
 
-export const SuggestFoodInputSchema = z.string().describe('The partial food name to get suggestions for.');
-export type SuggestFoodInput = z.infer<typeof SuggestFoodInputSchema>;
-
-export const SuggestFoodOutputSchema = z.array(z.string()).describe('A list of food item suggestions.');
-export type SuggestFoodOutput = z.infer<typeof SuggestFoodOutputSchema>;
 
 const suggestFoodPrompt = ai.definePrompt({
     name: 'suggestFoodPrompt',
