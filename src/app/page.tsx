@@ -42,6 +42,9 @@ export default function Home() {
         // The data from supabase will have date as string, need to convert it back to Date object
         const formattedEntries = data.map(e => ({...e, date: new Date(e.date)}));
         setEntries(formattedEntries);
+      } else {
+        // Handle case where data is null but there is no error, often due to RLS
+        setEntries([]);
       }
       setLoading(false);
     };
@@ -101,12 +104,14 @@ export default function Home() {
     }
 
 
-    setEntries(prevEntries => [...prevEntries, {...dbData, date: new Date(dbData.date) } as Entry].sort((a, b) => {
-        const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
-        if (dateComparison !== 0) return dateComparison;
-        // @ts-ignore
-        return a.time.localeCompare(b.time);
-    }));
+    if (dbData) {
+        setEntries(prevEntries => [...prevEntries, {...dbData, date: new Date(dbData.date) } as Entry].sort((a, b) => {
+            const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
+            if (dateComparison !== 0) return dateComparison;
+            // @ts-ignore
+            return a.time.localeCompare(b.time);
+        }));
+    }
 
     toast({
       title: "Entry Added",
