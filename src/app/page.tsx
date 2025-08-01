@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { Leaf } from "lucide-react";
 import { format } from "date-fns";
+import { formatInTimeZone } from 'date-fns-tz';
 import { analyzeTriggerFoods, AnalyzeTriggerFoodsOutput } from "@/ai/flows/analyze-trigger-foods";
 import type { Entry, FoodIntake, BowelHabits, Flatulence } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
@@ -42,7 +43,7 @@ export default function Home() {
         });
       } else if (data) {
         // The data from supabase will have date as string, need to convert it back to Date object
-        const formattedEntries = data.map(e => ({...e, date: new Date(e.date)}));
+        const formattedEntries = data.map(e => ({...e, date: new Date(`${e.date}T00:00:00`)}));
         setEntries(formattedEntries);
       } else {
         // Handle case where data is null but there is no error, often due to RLS
@@ -56,7 +57,15 @@ export default function Home() {
 
   const handleFormSubmit = async (data: FoodIntake | BowelHabits | Flatulence) => {
     setIsSubmitting(true);
-    let newEntry: Partial<Entry> = { ...data };
+    
+    // Use a timezone that's unlikely to cause day-before shifts, like UTC.
+    const dateFormatted = formatInTimeZone(data.date, 'UTC', 'yyyy-MM-dd');
+    
+    let newEntry: Omit<Entry, 'id'> = { 
+        ...data, 
+        // @ts-ignore
+        date: dateFormatted 
+    };
 
     // Handle photo upload if present
     if (data.type === 'food' && data.photo && data.photo.length > 0) {
@@ -105,9 +114,9 @@ export default function Home() {
         return;
     }
 
-
     if (dbData) {
-        setEntries(prevEntries => [...prevEntries, {...dbData, date: new Date(dbData.date) } as Entry].sort((a, b) => {
+        const returnedEntry = { ...dbData, date: new Date(`${dbData.date}T00:00:00`) } as Entry;
+        setEntries(prevEntries => [...prevEntries, returnedEntry].sort((a, b) => {
             const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();
             if (dateComparison !== 0) return dateComparison;
             // @ts-ignore
@@ -117,15 +126,18 @@ export default function Home() {
 
     toast({
       title: "Entry Added",
-      description: `Your entry for ${format(new Date(data.date), "MMMM d, yyyy")} has been saved.`,
+      description: `Your entry for ${format(new Date(dateFormatted), "MMMM d, yyyy")} has been saved.`,
     });
   };
 
   const handleUpdateEntry = async (updatedEntry: Entry) => {
     const { id, type } = updatedEntry;
 
+    // Use a timezone that's unlikely to cause day-before shifts, like UTC.
+    const dateFormatted = formatInTimeZone(updatedEntry.date, 'UTC', 'yyyy-MM-dd');
+
     let updateData: any = {
-      date: format(new Date(updatedEntry.date), 'yyyy-MM-dd'),
+      date: dateFormatted,
       time: updatedEntry.time,
       type: type,
     };
@@ -170,10 +182,13 @@ export default function Home() {
         completeness: null,
       };
     }
+    
+    // Remove id from the update payload
+    const { id: entryId, ...payload } = updateData;
 
     const { data, error } = await supabase
       .from('entries')
-      .update(updateData)
+      .update(payload)
       .eq('id', id)
       .select()
       .single();
@@ -189,7 +204,7 @@ export default function Home() {
     }
 
     if (data) {
-      const newEntry = { ...data, date: new Date(data.date) } as Entry;
+      const newEntry = { ...data, date: new Date(`${data.date}T00:00:00`) } as Entry;
       setEntries((prevEntries) =>
         prevEntries.map((e) => (e.id === id ? newEntry : e)).sort((a, b) => {
             const dateComparison = new Date(a.date).getTime() - new Date(b.date).getTime();

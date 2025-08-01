@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { foodIntakeSchema, bowelHabitsSchema, flatulenceSchema, editEntrySchema } from "@/lib/schemas";
 import type { Entry } from "@/lib/types";
 import { format } from "date-fns";
+import { formatInTimeZone } from 'date-fns-tz';
 import { CalendarIcon, PlusCircle, Trash2, Wind, ChevronsRight, Smile, AlertCircle, Utensils } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -71,21 +72,15 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
     
     const form = useForm<Entry>({
         resolver: zodResolver(getSchema(entry.type)),
-        // Form is reset with useEffect, so defaultValues can be minimal.
-        // We set a default value for 'type' so the resolver can pick the correct schema.
         defaultValues: { type: entry.type } 
     });
 
     React.useEffect(() => {
         if (isOpen && entry) {
-            const schema = getSchema(entry.type);
             form.reset({
                 ...entry,
                 date: new Date(entry.date),
                 time: 'time' in entry ? entry.time : '00:00',
-            }, {
-                // Keep the resolver updated in case the type changes, although we don't allow type changes.
-                // It's good practice for complex forms.
             });
         }
     }, [entry, isOpen, form]);
@@ -133,6 +128,7 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
     const { control, watch, setValue } = form;
     
     const timeValue = watch('time'); 
+    const dateValue = watch('date');
 
     const { hour: initialHour, minute: initialMinute, period: initialPeriod } = React.useMemo(() => parseTimeFromDB(timeValue), [timeValue]);
 
@@ -140,8 +136,6 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
     const [minute, setMinute] = React.useState(initialMinute);
     const [period, setPeriod] = React.useState<'am' | 'pm'>(initialPeriod);
 
-    // When the form's 'time' value changes (i.e., a new entry is selected for editing),
-    // update the local state of the time picker.
     React.useEffect(() => {
         const { hour, minute, period } = parseTimeFromDB(timeValue);
         setHour(hour);
@@ -149,7 +143,6 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
         setPeriod(period);
     }, [timeValue]);
 
-    // When the user changes the time in the picker, update the form's 'time' field.
     React.useEffect(() => {
         setValue('time', formatTimeForDB(hour, minute, period), { shouldValidate: true, shouldDirty: true });
     }, [hour, minute, period, setValue]);
@@ -223,7 +216,6 @@ function FoodFields({ form }: { form: any }) {
             <FormField control={form.control} name="associated_symptoms" render={({ field }) => (
               <FormItem><FormLabel>Symptoms after Meal</FormLabel><FormControl><Textarea placeholder="e.g., bloating, gas (comma-separated)" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
             )}/>
-            {/* Note: Photo editing is not implemented in this version */}
         </>
     )
 }
@@ -326,5 +318,3 @@ function FlatulenceFields({ form }: { form: any }) {
         </>
     )
 }
-
-    
