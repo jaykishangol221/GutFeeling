@@ -100,6 +100,12 @@ export default function Home() {
     // @ts-ignore
     delete newEntry.photo;
 
+    // Convert associated_symptoms string to array for DB
+    if ('associated_symptoms' in newEntry && typeof newEntry.associated_symptoms === 'string') {
+        newEntry.associated_symptoms = newEntry.associated_symptoms.split(',').map(s => s.trim()).filter(Boolean);
+    }
+
+
     const { data: dbData, error: dbError } = await supabase
         .from('entries')
         .insert([newEntry])
@@ -135,7 +141,7 @@ export default function Home() {
   };
 
   const handleUpdateEntry = async (updatedEntry: Entry) => {
-    const { id, type } = updatedEntry;
+    const { id } = updatedEntry;
     
     // Create a clean object for the update payload
     const updateData: { [key: string]: any } = {
@@ -144,21 +150,22 @@ export default function Home() {
     };
 
     // Add fields specific to the entry type
-    if (type === 'food') {
+    if (updatedEntry.type === 'food') {
         updateData.food_items = updatedEntry.food_items;
-        updateData.associated_symptoms = updatedEntry.associated_symptoms;
-        // photo_url is not updated here, as photo uploads are handled on creation
-    } else if (type === 'bowel') {
+        updateData.associated_symptoms = Array.isArray(updatedEntry.associated_symptoms) 
+            ? updatedEntry.associated_symptoms 
+            : updatedEntry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
+        updateData.photo_url = updatedEntry.photo_url;
+    } else if (updatedEntry.type === 'bowel') {
         updateData.consistency = updatedEntry.consistency;
         updateData.urgency = updatedEntry.urgency;
         updateData.completeness = updatedEntry.completeness;
-    } else if (type === 'flatulence') {
+    } else if (updatedEntry.type === 'flatulence') {
         updateData.severity = updatedEntry.severity;
-        updateData.associated_symptoms = updatedEntry.associated_symptoms;
+        updateData.associated_symptoms = Array.isArray(updatedEntry.associated_symptoms) 
+            ? updatedEntry.associated_symptoms 
+            : updatedEntry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
     }
-    
-    // This is the critical fix: remove the photo FileList object before sending to Supabase
-    delete updateData.photo;
 
     const { data, error } = await supabase
       .from('entries')
@@ -231,11 +238,13 @@ export default function Home() {
       }
       
       let associated_symptoms: string[] = [];
-      if ('associated_symptoms' in entry && typeof entry.associated_symptoms === 'string') {
-        associated_symptoms = entry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
-      } else if ('associated_symptoms' in entry && Array.isArray(entry.associated_symptoms)) {
-        // @ts-ignore
-        associated_symptoms = entry.associated_symptoms;
+       if ('associated_symptoms' in entry && entry.associated_symptoms) {
+         if (typeof entry.associated_symptoms === 'string') {
+            associated_symptoms = entry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
+         } else if (Array.isArray(entry.associated_symptoms)) {
+            // @ts-ignore
+            associated_symptoms = entry.associated_symptoms;
+        }
       }
 
 

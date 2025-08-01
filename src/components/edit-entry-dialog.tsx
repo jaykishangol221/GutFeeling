@@ -63,10 +63,16 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
     // ensuring no state from a previous edit "leaks" into the current one.
     React.useEffect(() => {
         if (isOpen && entry) {
+            // If associated_symptoms is an array, convert it to a comma-separated string for the textarea
+            const symptomsString = Array.isArray(entry.associated_symptoms)
+                ? entry.associated_symptoms.join(', ')
+                : entry.associated_symptoms;
+            
             reset({
                 ...entry,
                 date: entry.date, // This is now a correct Date object from page.tsx
                 time: 'time' in entry ? entry.time : '00:00',
+                associated_symptoms: symptomsString,
             });
         }
     }, [entry, isOpen, reset]);
@@ -180,7 +186,7 @@ function SharedDateAndTimeFields({ form }: { form: any }) {
                             !field.value && "text-muted-foreground"
                           )}
                         >
-                          {field.value ? format(field.value, "PPP", { timeZone: 'UTC' }) : <span>Pick a date</span>}
+                          {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
                           <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                         </Button>
                       </FormControl>

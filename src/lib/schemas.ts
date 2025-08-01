@@ -13,7 +13,7 @@ export const foodIntakeSchema = z.object({
   date: z.date({ required_error: "Date of entry is required." }),
   time: z.string().min(1, "Time is required."),
   food_items: z.array(foodItemSchema).min(1, "At least one food item is required."),
-  associated_symptoms: z.string().optional().nullable(),
+  associated_symptoms: z.union([z.string(), z.array(z.string())]).optional().nullable(),
   photo: z
     .any()
     .refine((files) => !files || files?.length <= 1, "Only one image is allowed.")
@@ -31,7 +31,7 @@ export const flatulenceSchema = z.object({
   date: z.date({ required_error: "Date of entry is required." }),
   time: z.string().min(1, "Time is required."),
   severity: z.enum(["mild", "moderate", "severe"], {required_error: "Severity is required."}),
-  associated_symptoms: z.string().optional().nullable(),
+  associated_symptoms: z.union([z.string(), z.array(z.string())]).optional().nullable(),
 });
 
 export const bowelHabitsSchema = z.object({
