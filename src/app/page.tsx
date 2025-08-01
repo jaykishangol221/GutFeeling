@@ -157,6 +157,9 @@ export default function Home() {
         updateData.associated_symptoms = updatedEntry.associated_symptoms;
     }
     
+    // This is the critical fix: remove the photo FileList object before sending to Supabase
+    delete updateData.photo;
+
     const { data, error } = await supabase
       .from('entries')
       .update(updateData)
