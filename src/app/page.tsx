@@ -72,7 +72,10 @@ export default function Home() {
 
     if (data.type === 'food') {
         entryToInsert.food_items = JSON.stringify(data.food_items);
-        entryToInsert.associated_symptoms = JSON.stringify(data.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? []);
+        const symptoms = data.associated_symptoms;
+        entryToInsert.associated_symptoms = JSON.stringify(
+            typeof symptoms === 'string' ? symptoms?.split(',').map(s => s.trim()).filter(Boolean) : (symptoms ?? [])
+        );
 
         if (data.photo && data.photo.length > 0) {
             const file = data.photo[0];
@@ -104,7 +107,10 @@ export default function Home() {
         entryToInsert.completeness = data.completeness;
     } else if (data.type === 'flatulence') {
         entryToInsert.severity = data.severity;
-        entryToInsert.associated_symptoms = JSON.stringify(data.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? []);
+        const symptoms = data.associated_symptoms;
+        entryToInsert.associated_symptoms = JSON.stringify(
+            typeof symptoms === 'string' ? symptoms?.split(',').map(s => s.trim()).filter(Boolean) : (symptoms ?? [])
+        );
     }
 
     const { data: dbData, error: dbError } = await supabase
@@ -167,6 +173,9 @@ export default function Home() {
         );
     }
     
+    // @ts-ignore
+    delete updateData.photo;
+
     const { data, error } = await supabase
       .from('entries')
       .update(updateData)
@@ -239,8 +248,12 @@ export default function Home() {
       
       let associated_symptoms: string[] = [];
        if ('associated_symptoms' in entry && entry.associated_symptoms) {
-         if (typeof entry.associated_symptoms === 'string') {
-            associated_symptoms = entry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
+         if (typeof entry.associated_symptoms === 'string' && entry.associated_symptoms.startsWith('[')) {
+            try {
+                associated_symptoms = JSON.parse(entry.associated_symptoms);
+            } catch (e) {
+                associated_symptoms = [];
+            }
          } else if (Array.isArray(entry.associated_symptoms)) {
             // @ts-ignore
             associated_symptoms = entry.associated_symptoms;
@@ -342,5 +355,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
