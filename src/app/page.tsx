@@ -6,7 +6,7 @@ import { Leaf } from "lucide-react";
 import { format } from "date-fns";
 import { formatInTimeZone } from 'date-fns-tz';
 import { analyzeTriggerFoods, AnalyzeTriggerFoodsOutput } from "@/ai/flows/analyze-trigger-foods";
-import type { Entry, FoodIntake, BowelHabits, Flatulence, AnalyzeTriggerFoodsInput } from "@/lib/types";
+import type { Entry, FoodIntake, BowelHabits, Flatulence, AnalyzeTriggerFoodsInput, FoodEntry } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
 import GutHealthForm from "@/components/gut-health-form";
 import EntriesList from "@/components/entries-list";
@@ -61,57 +61,58 @@ export default function Home() {
 
   const handleFormSubmit = async (data: FoodIntake | BowelHabits | Flatulence) => {
     setIsSubmitting(true);
-    
-    // Always format the date in UTC to prevent timezone issues.
+
     const dateFormatted = formatInTimeZone(data.date, 'UTC', 'yyyy-MM-dd');
-    
-    let newEntry: Omit<Entry, 'id' | 'created_at'> = { 
-        ...data, 
-        // @ts-ignore
-        date: dateFormatted 
+
+    let cleanEntry: any = {
+        date: dateFormatted,
+        time: data.time,
+        type: data.type,
     };
 
-    if (data.type === 'food' && data.photo && data.photo.length > 0) {
-        const file = data.photo[0];
-        const fileName = `${Date.now()}-${file.name}`;
-        const { data: uploadData, error: uploadError } = await supabase.storage
-            .from('meal-photos')
-            .upload(fileName, file);
+    if (data.type === 'food') {
+        cleanEntry.food_items = data.food_items;
+        cleanEntry.associated_symptoms = data.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
 
-        if (uploadError) {
-            console.error('Error uploading image:', uploadError);
-            toast({
-                variant: 'destructive',
-                title: 'Image Upload Failed',
-                description: 'Could not upload your meal photo. Please try again.',
-            });
-            setIsSubmitting(false);
-            return;
+        if (data.photo && data.photo.length > 0) {
+            const file = data.photo[0];
+            const fileName = `${Date.now()}-${file.name}`;
+            const { data: uploadData, error: uploadError } = await supabase.storage
+                .from('meal-photos')
+                .upload(fileName, file);
+
+            if (uploadError) {
+                console.error('Error uploading image:', uploadError);
+                toast({
+                    variant: 'destructive',
+                    title: 'Image Upload Failed',
+                    description: 'Could not upload your meal photo. Please try again.',
+                });
+                setIsSubmitting(false);
+                return;
+            }
+
+            const { data: { publicUrl } } = supabase.storage
+                .from('meal-photos')
+                .getPublicUrl(uploadData.path);
+            
+            cleanEntry.photo_url = publicUrl;
         }
-
-        const { data: { publicUrl } } = supabase.storage
-            .from('meal-photos')
-            .getPublicUrl(uploadData.path);
-        
-        // @ts-ignore
-        newEntry = { ...newEntry, photo_url: publicUrl };
+    } else if (data.type === 'bowel') {
+        cleanEntry.consistency = data.consistency;
+        cleanEntry.urgency = data.urgency;
+        cleanEntry.completeness = data.completeness;
+    } else if (data.type === 'flatulence') {
+        cleanEntry.severity = data.severity;
+        cleanEntry.associated_symptoms = data.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
     }
-    
-    // @ts-ignore
-    delete newEntry.photo;
-
-    // Convert associated_symptoms string to array for DB, only for relevant types
-    if ('associated_symptoms' in newEntry && typeof newEntry.associated_symptoms === 'string') {
-        newEntry.associated_symptoms = newEntry.associated_symptoms.split(',').map(s => s.trim()).filter(Boolean);
-    }
-
 
     const { data: dbData, error: dbError } = await supabase
         .from('entries')
-        .insert([newEntry])
+        .insert([cleanEntry])
         .select()
         .single();
-    
+
     setIsSubmitting(false);
 
     if (dbError) {
@@ -143,41 +144,27 @@ export default function Home() {
   const handleUpdateEntry = async (updatedEntry: Entry) => {
     const { id, type } = updatedEntry;
     
-    // Create a clean object for the update payload
     let updateData: { [key: string]: any } = {
         date: formatInTimeZone(updatedEntry.date, 'UTC', 'yyyy-MM-dd'),
         time: updatedEntry.time,
-        // Set all other optional fields to null by default
-        food_items: null,
-        associated_symptoms: null,
-        photo_url: updatedEntry.photo_url || null, // Preserve existing photo_url
-        consistency: null,
-        urgency: null,
-        completeness: null,
-        severity: null,
     };
 
-    // Add fields specific to the entry type
     if (type === 'food') {
-        updateData.food_items = updatedEntry.food_items;
-        updateData.associated_symptoms = Array.isArray(updatedEntry.associated_symptoms) 
-            ? updatedEntry.associated_symptoms 
-            : updatedEntry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
+        updateData.food_items = (updatedEntry as FoodEntry).food_items;
+        updateData.associated_symptoms = Array.isArray((updatedEntry as FoodEntry).associated_symptoms)
+            ? (updatedEntry as FoodEntry).associated_symptoms 
+            : (updatedEntry as FoodEntry).associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
     } else if (type === 'bowel') {
         updateData.consistency = updatedEntry.consistency;
         updateData.urgency = updatedEntry.urgency;
         updateData.completeness = updatedEntry.completeness;
     } else if (type === 'flatulence') {
         updateData.severity = updatedEntry.severity;
-        updateData.associated_symptoms = Array.isArray(updatedEntry.associated_symptoms) 
-            ? updatedEntry.associated_symptoms 
+        updateData.associated_symptoms = Array.isArray(updatedEntry.associated_symptoms)
+            ? updatedEntry.associated_symptoms
             : updatedEntry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
     }
     
-    // This is not needed for update operations and can cause errors
-    // @ts-ignore
-    delete updateData.photo;
-
     const { data, error } = await supabase
       .from('entries')
       .update(updateData)
