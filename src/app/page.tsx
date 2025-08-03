@@ -64,15 +64,15 @@ export default function Home() {
 
     const dateFormatted = formatInTimeZone(data.date, 'UTC', 'yyyy-MM-dd');
 
-    let cleanEntry: any = {
+    let entryToInsert: { [key: string]: any } = {
         date: dateFormatted,
         time: data.time,
         type: data.type,
     };
 
     if (data.type === 'food') {
-        cleanEntry.food_items = data.food_items;
-        cleanEntry.associated_symptoms = data.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
+        entryToInsert.food_items = JSON.stringify(data.food_items);
+        entryToInsert.associated_symptoms = JSON.stringify(data.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? []);
 
         if (data.photo && data.photo.length > 0) {
             const file = data.photo[0];
@@ -96,20 +96,20 @@ export default function Home() {
                 .from('meal-photos')
                 .getPublicUrl(uploadData.path);
             
-            cleanEntry.photo_url = publicUrl;
+            entryToInsert.photo_url = publicUrl;
         }
     } else if (data.type === 'bowel') {
-        cleanEntry.consistency = data.consistency;
-        cleanEntry.urgency = data.urgency;
-        cleanEntry.completeness = data.completeness;
+        entryToInsert.consistency = data.consistency;
+        entryToInsert.urgency = data.urgency;
+        entryToInsert.completeness = data.completeness;
     } else if (data.type === 'flatulence') {
-        cleanEntry.severity = data.severity;
-        cleanEntry.associated_symptoms = data.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
+        entryToInsert.severity = data.severity;
+        entryToInsert.associated_symptoms = JSON.stringify(data.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? []);
     }
 
     const { data: dbData, error: dbError } = await supabase
         .from('entries')
-        .insert([cleanEntry])
+        .insert([entryToInsert])
         .select()
         .single();
 
@@ -150,19 +150,21 @@ export default function Home() {
     };
 
     if (type === 'food') {
-        updateData.food_items = (updatedEntry as FoodEntry).food_items;
-        updateData.associated_symptoms = Array.isArray((updatedEntry as FoodEntry).associated_symptoms)
-            ? (updatedEntry as FoodEntry).associated_symptoms 
-            : (updatedEntry as FoodEntry).associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
+        updateData.food_items = JSON.stringify((updatedEntry as FoodEntry).food_items);
+        const symptoms = (updatedEntry as FoodEntry).associated_symptoms;
+        updateData.associated_symptoms = JSON.stringify(
+            Array.isArray(symptoms) ? symptoms : (symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [])
+        );
     } else if (type === 'bowel') {
         updateData.consistency = updatedEntry.consistency;
         updateData.urgency = updatedEntry.urgency;
         updateData.completeness = updatedEntry.completeness;
     } else if (type === 'flatulence') {
         updateData.severity = updatedEntry.severity;
-        updateData.associated_symptoms = Array.isArray(updatedEntry.associated_symptoms)
-            ? updatedEntry.associated_symptoms
-            : updatedEntry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
+        const symptoms = updatedEntry.associated_symptoms;
+        updateData.associated_symptoms = JSON.stringify(
+             Array.isArray(symptoms) ? symptoms : (symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [])
+        );
     }
     
     const { data, error } = await supabase
@@ -340,3 +342,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
