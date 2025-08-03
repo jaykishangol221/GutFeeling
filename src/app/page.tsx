@@ -100,7 +100,7 @@ export default function Home() {
     // @ts-ignore
     delete newEntry.photo;
 
-    // Convert associated_symptoms string to array for DB
+    // Convert associated_symptoms string to array for DB, only for relevant types
     if ('associated_symptoms' in newEntry && typeof newEntry.associated_symptoms === 'string') {
         newEntry.associated_symptoms = newEntry.associated_symptoms.split(',').map(s => s.trim()).filter(Boolean);
     }
@@ -174,6 +174,10 @@ export default function Home() {
             : updatedEntry.associated_symptoms?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
     }
     
+    // This is not needed for update operations and can cause errors
+    // @ts-ignore
+    delete updateData.photo;
+
     const { data, error } = await supabase
       .from('entries')
       .update(updateData)

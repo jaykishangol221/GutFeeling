@@ -63,10 +63,13 @@ export default function EditEntryDialog({ entry, isOpen, onClose, onSave }: Edit
     // ensuring no state from a previous edit "leaks" into the current one.
     React.useEffect(() => {
         if (isOpen && entry) {
-            // If associated_symptoms is an array, convert it to a comma-separated string for the textarea
-            const symptomsString = Array.isArray(entry.associated_symptoms)
-                ? entry.associated_symptoms.join(', ')
-                : entry.associated_symptoms;
+            let symptomsString: string | undefined = undefined;
+            // Only convert symptoms to string if they exist on the entry
+            if ('associated_symptoms' in entry && entry.associated_symptoms) {
+                symptomsString = Array.isArray(entry.associated_symptoms)
+                    ? entry.associated_symptoms.join(', ')
+                    : entry.associated_symptoms;
+            }
             
             reset({
                 ...entry,
